@@ -8,3 +8,6 @@
 *.bbl
 *.blg
 texput.log
+
+# Git workflow cheatsheet
+git_cheatsheet.md
