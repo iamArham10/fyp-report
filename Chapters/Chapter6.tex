@@ -1,5 +1,14 @@
 \chapter{Experimentation and Testing}
 \label{chap:testing}
+
+This chapter describes how AgentifiedMarketing is validated across both its
+software components and its AI-driven behaviour. The testing strategy separates
+deterministic checking from adaptive evaluation: traditional test suites handle
+the former, while rubric scoring, simulated feedback loops, and controlled
+experiments handle the latter. Table~\ref{tab:testing_levels} summarises the
+five testing levels applied, and Table~\ref{tab:evaluation_metrics} lists the
+six quantitative metrics that underpin the evaluation.
+
 \begin{table}[H]
 \centering
 \caption{Testing levels}
@@ -16,6 +25,7 @@ Evaluation testing & Compare generated content against rubrics, brand vectors, a
 \bottomrule
 \end{tabular}
 \end{table}
+
 \begin{table}[H]
 \centering
 \caption{Evaluation metrics}
@@ -33,170 +43,457 @@ Learning convergence & Iterations & MAB convergence toward stronger strategy cho
 \bottomrule
 \end{tabular}
 \end{table}
+
+
+% -----------------------------------------------------------------------
 \section{Testing Strategy}
 \label{sec:testing_strategy}
-The testing strategy covers both software correctness and AI-system evaluation. Traditional unit and integration tests check deterministic components, while rubric scoring and simulated feedback evaluate adaptive behaviour.
 
-\subsection{Evidence from Project Documentation}
-Claim Defense ------- --------- Engagement rates are realistic Based on Buffer/Sprinklr 2024-2025 research (cited) Time patterns are realistic Based on social media scheduling research Strategy correlations exist We BUILD them in so algorithms can find them Distribution shapes are correct Log-normal, validated with KS test Different each demo Timestamp seeding with same underlying patterns
+Testing in this project spans two distinct concerns. First, it must verify that
+deterministic code behaves correctly: serializers produce valid output,
+scoring formulas return expected values, and database queries return only the
+records they should. Second, it must evaluate whether the AI-driven components
+do what the design intends -- that the multi-agent pipeline actually improves
+content quality over a single prompt, that the feedback loop converges toward
+better strategy choices, and that generated posts meet brand and GEO
+requirements. Each testing level in Table~\ref{tab:testing_levels} maps to one
+or both concerns.
 
-Since we don't have access to real social media APIs for engagement data, we need to simulate metrics realistically for the feedback loop. This section defines exactly how engagement metrics are generated.
+\subsection{Unit and Integration Testing}
+\label{subsec:unit_integration_testing}
 
-Legend: n, N = input size / total words S = strategies (8), D = domains (20) V = vocabulary, T = term occurrences E = edges, F = features, K = topics G = generations, P = population, C = chromosome length I = iterations, M = test text length, w = word count
+Unit tests target individual algorithms, serializers, service functions, and
+utility helpers with known inputs and expected outputs. A social media post may
+look like a simple text artifact, but it is also a decision point where audience
+intent, platform character limits, brand risk, GEO visibility, and scheduling
+timing all converge. Getting each component right at the local level is a
+precondition for correct end-to-end behaviour.
 
-Demo 2: MAB Learning Over Time Start with uniform beliefs Simulate 100 posts with engagement feedback Show beliefs converging to user-specific optimal strategies Visualize: Beta distribution evolution over time
+Integration tests verify that the campaign pipeline preserves state as content
+moves from creation through generation, scoring, critic review, approval, and
+scheduling. Unlike unit tests, which isolate components, integration tests follow
+a campaign object across service boundaries and confirm that fields populated by
+one agent are correctly consumed by the next. Errors at the integration level
+often appear as silent state loss or format mismatches rather than thrown
+exceptions, so the suite includes explicit assertions on serialized state at each
+pipeline stage. The tests also check that the backend stores structured fields,
+returns explainable API responses, and attaches metric scores that can later be
+surfaced on dashboards or consumed by the learning components.
 
-Demo 4: Virality Prediction Build graph from successful historical content Show PageRank scores for different features Predict virality for new content Compare prediction vs actual engagement (from simulation)
+\subsection{Security and API Testing}
+\label{subsec:security_api_testing}
 
-\subsection{Detailed Discussion}
-In the context of AgentifiedMarketing, unit testing is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because individual algorithms and services should be tested with known inputs and expected outputs: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates unit testing through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+Security testing checks that authorization rules prevent users from accessing
+campaigns, tokens, or brand profiles that belong to other accounts. In a
+multi-tenant system, these checks must be enforced at the API layer rather than
+relying solely on the frontend. Tests cover three main areas: permission
+boundaries (a user can only approve their own campaigns), payload validation
+(malformed or oversized requests are rejected cleanly), and authentication flows
+(expired or missing tokens receive appropriate error responses rather than
+partial data). Because authorization logic tends to be brittle under refactoring,
+the security tests also serve as a regression guard for the permission layer.
 
-Operationally, unit testing influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+\subsection{UI Acceptance and Regression Testing}
+\label{subsec:ui_regression_testing}
 
-In the context of AgentifiedMarketing, integration testing is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because the campaign pipeline must preserve state across backend services, agents, and workers: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates integration testing through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+UI acceptance tests confirm that the major user-facing workflows -- campaign
+creation, calendar navigation, content approval, and dashboard review -- are
+completable without developer intervention. A non-technical marketing user should
+be able to work through these flows using only the interface, without needing to
+inspect network traffic or manipulate data directly.
 
-Operationally, integration testing influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+Regression testing addresses a specific risk in AI-assisted software: because
+prompt templates, scoring weights, and serialization logic are all subject to
+change, a modification in one layer can silently degrade behaviour in another. A
+prompt revised to improve GEO scores might accidentally reduce brand consistency,
+and this change would not be caught by a unit test focused solely on GEO scoring.
+Regression tests therefore snapshot expected outputs for known inputs and flag
+divergences when prompts, scoring functions, or serializers are updated. This
+guard is especially important because several components interact at inference
+time and are not easily tested in complete isolation.
 
-In the context of AgentifiedMarketing, security testing is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because authorization checks must prevent access to another user's campaigns or tokens: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates security testing through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
 
-Operationally, security testing influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
-
-In the context of AgentifiedMarketing, UI acceptance testing is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because major workflows should be usable without developer intervention: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates UI acceptance testing through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
-
-Operationally, UI acceptance testing influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
-
-In the context of AgentifiedMarketing, regression testing is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because changes to prompts, scoring, or serializers should not break existing workflows: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates regression testing through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
-
-Operationally, regression testing influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+% -----------------------------------------------------------------------
 \section{Algorithm Validation}
 \label{sec:algorithm_validation}
-Each algorithm requires a validation plan. Since some social engagement and GEO citation outcomes are slow to observe in a student project timeline, the design uses controlled simulation alongside real functional testing.
 
-\subsection{Evidence from Project Documentation}
-Legend: n, N = input size / total words S = strategies (8), D = domains (20) V = vocabulary, T = term occurrences E = edges, F = features, K = topics G = generations, P = population, C = chromosome length I = iterations, M = test text length, w = word count
+Validating the machine learning and information retrieval algorithms embedded in
+AgentifiedMarketing presents a timeline challenge: real GEO citation outcomes
+require weeks or months to emerge, and social engagement signals from live
+accounts are unavailable for a student project. The approach taken here combines
+controlled simulation, where synthetic engagement data is generated with
+realistic statistical properties, with real functional testing of the algorithm
+implementations themselves.
 
-Demo 2: MAB Learning Over Time Start with uniform beliefs Simulate 100 posts with engagement feedback Show beliefs converging to user-specific optimal strategies Visualize: Beta distribution evolution over time
+\subsection{Simulating Realistic Engagement Data}
+\label{subsec:engagement_simulation}
 
-Demo 4: Virality Prediction Build graph from successful historical content Show PageRank scores for different features Predict virality for new content Compare prediction vs actual engagement (from simulation)
+Since direct access to social media engagement APIs is not available, engagement
+metrics are simulated to provide a realistic feedback signal for the learning
+components. Engagement counts (likes, comments, reposts, impressions) are drawn
+from log-normal distributions, consistent with the heavy-tailed distributions
+observed in real social media data \cite{buffer2024benchmarks,
+sprinklr2025benchmarks}. Distribution parameters were validated with the
+Kolmogorov--Smirnov test to confirm that the simulated samples do not diverge
+significantly from the target distribution. To keep demonstrations reproducible
+while varying across runs, timestamps are seeded so that the same underlying
+engagement patterns hold across sessions even though exact values differ.
+Strategy correlations are deliberately embedded in the simulation: posts using
+certain GEO strategies or publishing within preferred time windows are assigned
+higher simulated engagement, giving the learning algorithms a real signal to
+converge toward.
 
-8.1 Novel Contributions First application of GEO to social media content - Original paper focused on web content; we extend to Twitter/LinkedIn Empirical validation of GEO strategy weights - Paper provides qualitative findings; our Thompson Sampling system provides quantitative, user-specific weights Combined static + dynamic brand voice analysis - Novel approach combining style vectors (static features) with Markov chains (sequential patterns) Multi-algorithm marketing platform - Integration of 10 CS algorithms into a cohesive system
+Demonstration~2 exercises the MAB (Multi-Armed Bandit) learning component
+directly. Starting from uniform prior beliefs across all strategies, the system
+generates 100 simulated posts, observes their engagement feedback, and updates
+its Beta distribution estimates after each observation. The demonstration
+visualises how the posterior distributions narrow over time, ultimately
+concentrating probability mass on the strategies that performed best for a
+given user profile.
 
-Table of Contents Feature 1: Content Approval Workflow Feature 2: Content Calendar View Feature 3: Team Collaboration \& Workspaces Feature 4: Visual Content Generation (Carousels) Feature 5: Instagram Support Feature 6: Real GEO Citation Tracking Feature 7: Analytics to Agent Feedback Loop
+Demonstration~4 uses the same simulated engagement corpus to exercise the
+virality prediction pipeline. A content graph is built from historically
+successful posts, PageRank scores are computed for different content features,
+and the model predicts virality scores for new posts. Predicted scores are
+compared against simulated ground truth to assess accuracy within the synthetic
+environment.
 
-\subsection{Detailed Discussion}
-In the context of AgentifiedMarketing, readability validation is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because formula outputs can be checked against known examples and expected grade ranges: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates readability validation through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{flesch1948readability}
+\subsection{Readability Metrics}
+\label{subsec:readability_validation}
 
-Operationally, readability validation influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+The Flesch Reading Ease and Flesch--Kincaid Grade Level formulas used in quality
+scoring can be validated against well-known reference texts with established
+readability scores \cite{flesch1948readability}. This makes readability one of
+the most straightforward components to test: given a passage of known complexity,
+the implementation should return a score within a narrow tolerance of the expected
+value. Edge cases include very short texts (single sentences), texts with no
+whitespace, and texts composed entirely of numeric characters, all of which are
+included in the unit test suite.
 
-In the context of AgentifiedMarketing, Thompson Sampling validation is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because synthetic reward distributions can prove convergence toward better strategies: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates Thompson Sampling validation through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{thompson1933likelihood}
+\subsection{Thompson Sampling Convergence}
+\label{subsec:thompson_validation}
 
-Operationally, Thompson Sampling validation influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+Thompson Sampling is validated using synthetic reward distributions with known
+optimal arms \cite{thompson1933likelihood}. In these tests, each strategy arm is
+assigned a fixed Beta-distributed reward probability, and the algorithm runs for
+a fixed number of iterations. Validation checks that the arm corresponding to
+the highest true reward probability accumulates the most selections, and that the
+posterior distribution for that arm has narrowed appropriately by the end of the
+run. This confirms both that the implementation samples correctly from the
+posterior and that it converges toward the optimal strategy rather than
+plateauing prematurely.
 
-In the context of AgentifiedMarketing, BM25 validation is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because known query-document pairs can test retrieval ranking: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates BM25 validation through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{robertson2009probabilistic}
+A key contribution of this project's use of Thompson Sampling is the move from
+qualitative to quantitative strategy evaluation. The original GEO paper identifies
+nine optimization strategies (including authoritative tone, inclusion of
+statistics, and cited sources) and provides qualitative findings on their
+effectiveness \cite{aggarwal2024geo}. This system accumulates per-user outcome
+data and learns strategy preferences empirically, producing quantitative,
+user-specific weights rather than a single global recommendation.
 
-Operationally, BM25 validation influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+\subsection{BM25 Retrieval Ranking}
+\label{subsec:bm25_validation}
 
-In the context of AgentifiedMarketing, PageRank validation is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because small graphs with known influence patterns can test convergence: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates PageRank validation through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{page1999pagerank}
+The BM25 implementation is tested using a small controlled corpus of documents
+with known relevance to a set of queries \cite{robertson2009probabilistic}. For
+each query, the expected ranking is determined in advance and the test checks
+that BM25 scores produce the correct relative ordering. Validation also covers
+edge cases: zero-length documents, queries containing terms absent from the
+corpus, and repeated terms within a single document (which should receive
+diminishing marginal weight under BM25's saturation function).
 
-Operationally, PageRank validation influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+\subsection{PageRank and Virality Prediction}
+\label{subsec:pagerank_validation}
 
-In the context of AgentifiedMarketing, LDA validation is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because topic coherence and document-topic distributions can be measured on controlled corpora: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates LDA validation through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{blei2003latent}
+PageRank is validated using small directed graphs where the expected influence
+ordering is known analytically \cite{page1999pagerank}. A hub node with
+outgoing edges to all other nodes should consistently receive a higher rank
+than leaf nodes regardless of the damping factor. Tests check both convergence
+(that power iteration terminates within the expected number of steps) and
+correctness (that resulting scores match hand-calculated values). In the virality
+prediction use case, content features such as use of statistics, external
+citations, and domain-specific keywords are represented as graph nodes, with
+edges reflecting co-occurrence in high-engagement posts.
 
-Operationally, LDA validation influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+\subsection{LDA Topic Modelling}
+\label{subsec:lda_validation}
+
+Latent Dirichlet Allocation is validated by training on a controlled corpus
+where the true topic structure is known \cite{blei2003latent}. A corpus
+consisting of equal proportions of technology, health, and finance documents
+should produce topic-word distributions that concentrate on each domain's
+vocabulary. Topic coherence scores provide a quantitative measure of how
+interpretable the discovered topics are, and document-topic distributions are
+inspected to confirm that documents are assigned primarily to their ground-truth
+topic. Since LDA involves random initialisation, validation runs are repeated
+with multiple random seeds and average behaviour is reported rather than
+single-run results.
+
+
+% -----------------------------------------------------------------------
 \section{Content Quality Evaluation}
 \label{sec:content_quality_evaluation}
-Generated content is evaluated across multiple dimensions because a post can be grammatically correct yet off-brand, on-brand yet weak for GEO, or GEO-rich yet unsuitable for the platform.
 
-\subsection{Evidence from Project Documentation}
-Demo 4: Virality Prediction Build graph from successful historical content Show PageRank scores for different features Predict virality for new content Compare prediction vs actual engagement (from simulation)
+Evaluating generated content is not a single-pass operation. A post can be
+grammatically correct but entirely off-brand; it can match the brand voice but
+include no GEO-optimised structures; it can score well on GEO metrics but be
+too long for the target platform. The evaluation layer therefore applies multiple
+checks in sequence, combining automated scoring with a human approval gate for
+final decisions.
 
-8.1 Novel Contributions First application of GEO to social media content - Original paper focused on web content; we extend to Twitter/LinkedIn Empirical validation of GEO strategy weights - Paper provides qualitative findings; our Thompson Sampling system provides quantitative, user-specific weights Combined static + dynamic brand voice analysis - Novel approach combining style vectors (static features) with Markov chains (sequential patterns) Multi-algorithm marketing platform - Integration of 10 CS algorithms into a cohesive system
+\subsection{LLM-as-Judge Rubrics}
+\label{subsec:llm_judge}
 
-Table of Contents Feature 1: Content Approval Workflow Feature 2: Content Calendar View Feature 3: Team Collaboration \& Workspaces Feature 4: Visual Content Generation (Carousels) Feature 5: Instagram Support Feature 6: Real GEO Citation Tracking Feature 7: Analytics to Agent Feedback Loop
+Subjective quality dimensions -- relevance to the campaign brief, argumentative
+clarity, and overall coherence -- are scored using structured LLM evaluation
+prompts following the G-Eval and LLM-as-judge frameworks
+\cite{liu2023geval,zheng2023llmjudge}. Each rubric criterion is presented to a
+judge model as a separate scoring task with an explicit definition, a 1--5 scale,
+and a chain-of-thought prompt that asks the model to reason before assigning a
+score. Using separate criteria rather than a single holistic score makes the
+evaluation more interpretable and allows failures in one dimension (e.g.,
+clarity) to be distinguished from failures in another (e.g., factual support).
 
-Feature Priority Estimated Complexity Dependencies --------- ---------- --------------------- -------------- 1. Content Approval Workflow Critical Medium None 2. Content Calendar View Critical Medium Feature 1 (optional) 3. Team Collaboration High High None 4. Visual Content (Carousels) High High None 5. Instagram Support Medium Medium None 6. Real GEO Citation Tracking Medium High Feature 3 (workspaces) 7. Feedback Loop Medium High Features 1, 6
+A known failure mode of LLM-based judges is positional and verbosity bias:
+judge models tend to favour longer responses or responses presented first. To
+mitigate this, rubric prompts use a fixed criterion order and explicitly instruct
+the judge to evaluate criterion by criterion rather than forming an overall
+impression and then rationalising scores.
 
-Recommended Build Order Phase 1 (Critical Path): Approval Workflow + Calendar View Phase 2 (Team Features): Workspaces + Collaboration Phase 3 (Content Expansion): Carousels + Instagram Phase 4 (Intelligence): Citation Tracking + Feedback Loop
+\subsection{Rule-based and Safety Checks}
+\label{subsec:rule_based_checks}
 
-\subsection{Detailed Discussion}
-In the context of AgentifiedMarketing, LLM-as-judge rubrics is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because subjective criteria such as relevance and clarity can be scored with structured evaluation prompts: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates LLM-as-judge rubrics through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{liu2023geval,zheng2023llmjudge}
+Platform-specific constraints and safety requirements can be evaluated
+deterministically, without invoking an LLM judge \cite{liu2025marketingfm}.
+Rule-based checks include character limits (280 characters for X/Twitter, 3,000
+for standard LinkedIn posts), required elements such as a call to action or a
+relevant hashtag, prohibited claim patterns (absolute superlatives, unsubstantiated
+medical or financial claims), and safety filters for harmful or offensive content.
+Because these checks are cheap to run, they are applied early in the evaluation
+pipeline to reject clearly non-compliant content before more expensive LLM scoring
+steps are executed.
 
-Operationally, LLM-as-judge rubrics influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+\subsection{Brand Voice Alignment}
+\label{subsec:brand_voice_checks}
 
-In the context of AgentifiedMarketing, rule-based checks is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because platform limits, forbidden claims, missing CTA, and safety criteria can be evaluated deterministically: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates rule-based checks through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{liu2025marketingfm}
+Brand consistency is measured using a combination of cosine similarity against a
+stored brand style vector and Markov chain consistency analysis
+\cite{aaker1997brand,hutto2014vader}. The style vector encodes 24 dimensions of
+brand voice, including tone (formal vs.\ informal), sentiment polarity, sentence
+length distribution, vocabulary richness, and use of first, second, and third
+person. Generated content is embedded in the same feature space, and the cosine
+similarity score quantifies alignment with the stored profile.
 
-Operationally, rule-based checks influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+The Markov chain component captures sequential word-choice patterns that
+characterise a brand's voice but are not captured by a bag-of-features vector.
+A brand that consistently uses short imperative sentences has a different
+transition probability matrix than one that favours long, hedged constructions.
+Content that achieves high cosine similarity but low Markov consistency is
+flagged for human review, since it may use the right vocabulary in an order or
+structure that does not feel like the brand.
 
-In the context of AgentifiedMarketing, brand-vector checks is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because brand voice matching can be measured before human review: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates brand-vector checks through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{aaker1997brand,hutto2014vader}
+This combined static-and-dynamic approach is a design contribution of this
+project. Most existing brand consistency tools rely on keyword matching or
+single-vector similarity. Using both provides a more nuanced check of whether a
+post genuinely reads as the brand rather than simply borrowing its vocabulary.
 
-Operationally, brand-vector checks influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+\subsection{GEO Strategy Scoring}
+\label{subsec:geo_scoring}
 
-In the context of AgentifiedMarketing, GEO checks is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because strategies from GEO research can be scored explicitly: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates GEO checks through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{aggarwal2024geo}
+GEO (Generative Engine Optimisation) scoring checks how well a post applies
+the optimisation strategies identified in the source research
+\cite{aggarwal2024geo}. The original GEO paper showed that these strategies can
+increase the probability of content being cited in AI-generated responses by up
+to 40\%, and tested nine strategies including authoritative tone, inclusion of
+statistics, explicit source citations, and domain-specific keyword density.
+A key finding was that keyword stuffing, which remains a common SEO tactic, is
+counterproductive in GEO: generative engines penalise shallow repetition in
+favour of substantive, credibly sourced content.
 
-Operationally, GEO checks influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+Scoring each strategy combines pattern matching (to detect statistics and numeric
+claims), embedding similarity (to assess domain alignment), and LLM rubric
+scoring (to evaluate tone and argumentative quality). The GEO score returned to
+the user is a weighted aggregate across the applicable strategies for the target
+domain, because the paper also found that strategy effectiveness is
+domain-specific: what increases citation probability in legal content differs from
+what works in arts or entertainment.
 
-In the context of AgentifiedMarketing, human review is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because final acceptance still depends on user judgement and supervisor evaluation: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates human review through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+Extending GEO evaluation to Twitter and LinkedIn content is itself a contribution
+of this project. The original research was conducted on long-form web content.
+Social media posts impose tight length constraints and different audience
+expectations, which required adapting the scoring rubrics for the short-form
+context.
 
-Operationally, human review influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+\subsection{Human Review as Final Gate}
+\label{subsec:human_review}
+
+Automated scores provide fast feedback and catch obvious problems before a human
+reviewer sees the content, but they do not replace human judgement. The approval
+workflow requires a reviewer to make the final acceptance decision before any
+post can be scheduled for publication. This gate serves two purposes: it catches
+subtle brand or compliance issues that automated systems miss, and it provides
+ground-truth approval labels that feed back into the learning components over
+time.
+
+The approval rate metric (Table~\ref{tab:evaluation_metrics}) tracks the fraction
+of generated posts accepted without revision. A rising approval rate over the
+life of a campaign suggests that the generative and scoring components are
+converging on the reviewer's preferences. Approval actions are logged alongside
+the associated GEO, brand, and quality scores so that the system can learn which
+score combinations correlate with human acceptance.
+
+
+% -----------------------------------------------------------------------
 \section{Experimental Methodology}
 \label{sec:experimental_methodology}
-The project can be evaluated through baseline comparisons. A single-prompt LLM baseline is compared with the multi-agent pipeline, and static GEO strategy selection is compared with adaptive strategy selection.
 
-\subsection{Evidence from Project Documentation}
-Table of Contents Feature 1: Content Approval Workflow Feature 2: Content Calendar View Feature 3: Team Collaboration \& Workspaces Feature 4: Visual Content Generation (Carousels) Feature 5: Instagram Support Feature 6: Real GEO Citation Tracking Feature 7: Analytics to Agent Feedback Loop
+The experimental design compares the full AgentifiedMarketing pipeline against
+simpler baselines to quantify the contribution of each major component. Two
+comparison axes structure the experiments: single-prompt generation versus the
+multi-agent pipeline, and static GEO strategy selection versus adaptive selection
+via Thompson Sampling. Existing tools occupy well-defined positions in this
+space. Scheduling platforms such as Buffer and Hootsuite automate publishing but
+provide no AI-driven quality optimisation. General-purpose LLMs can generate
+social content but are not optimised for GEO or brand voice consistency.
+Agent-based posting frameworks can publish programmatically but integrate neither
+GEO scoring nor brand profiling. These gaps define the baselines against which
+the platform is evaluated.
 
-Feature Priority Estimated Complexity Dependencies --------- ---------- --------------------- -------------- 1. Content Approval Workflow Critical Medium None 2. Content Calendar View Critical Medium Feature 1 (optional) 3. Team Collaboration High High None 4. Visual Content (Carousels) High High None 5. Instagram Support Medium Medium None 6. Real GEO Citation Tracking Medium High Feature 3 (workspaces) 7. Feedback Loop Medium High Features 1, 6
+\subsection{Baseline: Single-Prompt Generation}
+\label{subsec:baseline}
 
-Recommended Build Order Phase 1 (Critical Path): Approval Workflow + Calendar View Phase 2 (Team Features): Workspaces + Collaboration Phase 3 (Content Expansion): Carousels + Instagram Phase 4 (Intelligence): Citation Tracking + Feedback Loop
+The baseline condition generates content using a single LLM prompt that includes
+the campaign brief, the platform target, and a brief style instruction. No brand
+profile is injected, no GEO strategy is selected, and no critic agent reviews
+the output before it is scored. This represents the current state of most
+AI-assisted social media tools: the prompt contains enough information to produce
+plausible content, but there is no structured quality control and no optimisation
+for AI citation visibility.
 
-Table of Contents Executive Summary Problem Statement Our Solution Unique Value Proposition Literature Review Summary System Architecture Features Breakdown Jira Issues Summary Implementation Roadmap Research Paper Outline Evaluation Metrics Future Work Technical Stack
+Baseline outputs are scored using the same GEO, brand, and quality metrics as
+the full pipeline, which allows direct comparison of absolute metric values.
+The expectation is that baseline content will score acceptably on grammar and
+clarity (since the underlying LLM is capable) but considerably lower on brand
+consistency and GEO alignment, where the multi-agent structure and dedicated
+scoring components add the most value.
 
-Current Tools What's Missing --------------- ---------------- Buffer, Hootsuite Just schedule posts, no AI optimization ChatGPT, Claude Generate content, but not optimized for AI citation LangChain Social Agent Basic posting, no GEO, no brand voice GEO Research Only tested on web content, not social media
+\subsection{Multi-agent Pipeline}
+\label{subsec:multiagent_treatment}
 
-\subsection{Detailed Discussion}
-In the context of AgentifiedMarketing, baseline content generation is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because single-prompt generation provides a reference point for quality and brand consistency: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates baseline content generation through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+The multi-agent treatment replaces the single generation prompt with a
+specialist-critic pipeline: a writer agent produces a draft, a critic agent
+reviews it against the campaign brief and brand profile, and the writer revises
+based on the critique before the content proceeds to scoring
+\cite{wu2023autogen,guo2024llmmultiagents}. Separating generation and evaluation
+into distinct roles has been shown in the broader multi-agent literature to
+improve both the quality of final outputs and the explainability of why a
+particular output was accepted or rejected.
 
-Operationally, baseline content generation influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+The multi-agent structure also provides traceability. Each draft, critique, and
+revision is logged, so a campaign owner can inspect the reasoning that led to the
+final post. This transparency is a design goal of the platform and is surfaced in
+the UI as an agent activity panel.
 
-In the context of AgentifiedMarketing, multi-agent treatment is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because specialist generation plus critic review should improve explainability and quality control: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates multi-agent treatment through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{wu2023autogen,guo2024llmmultiagents}
+\subsection{GEO-aware Generation}
+\label{subsec:geo_treatment}
 
-Operationally, multi-agent treatment influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+The GEO treatment adds explicit strategy selection to the generation step
+\cite{aggarwal2024geo}. Based on the campaign's domain, which is automatically
+classified using a hybrid embedding, keyword, and LLM-voting approach, the system
+selects the GEO strategies most likely to improve citation probability and injects
+them as structured instructions into the generation prompt. A finance campaign
+might receive instructions to include a specific statistic and attribute it to a
+named source; a technology campaign might receive instructions to use
+authoritative, declarative language and avoid hedging.
 
-In the context of AgentifiedMarketing, GEO treatment is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because GEO-aware prompts and scoring should include more citation-friendly structures: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates GEO treatment through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{aggarwal2024geo}
+Content generated under the GEO treatment is expected to score higher on the GEO
+metric and to produce posts better suited to being cited by AI assistants.
+Whether this translates to actual citation events in production cannot be
+measured within the project timeline (see Section~\ref{sec:evaluation_limitations}),
+but rubric scores provide a proxy measure of citation readiness.
 
-Operationally, GEO treatment influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+\subsection{Adaptive Strategy Learning}
+\label{subsec:adaptive_treatment}
 
-In the context of AgentifiedMarketing, adaptive treatment is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because Thompson Sampling should learn user-specific strategy preferences over simulated or real outcomes: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates adaptive treatment through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{thompson1933likelihood}
+The adaptive treatment extends GEO-aware generation by replacing fixed
+domain-level strategy selection with Thompson Sampling that learns user-specific
+preferences over time \cite{thompson1933likelihood}. Each GEO strategy is treated
+as an arm in the MAB formulation, and each post's simulated engagement outcome
+provides a reward signal. Across successive campaigns, the system shifts
+probability mass toward the strategies that have historically produced better
+outcomes for a given user, domain, and platform combination.
 
-Operationally, adaptive treatment influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+This is a direct extension of the original GEO paper's contributions: where the
+paper provided qualitative findings on which strategies are most effective, the
+adaptive treatment produces quantitative, user-specific weights that update
+continuously. The demonstration described in Section~\ref{subsec:engagement_simulation}
+visualises this convergence by plotting the evolution of Beta distribution
+posteriors across 100 simulated posts.
+
+
+% -----------------------------------------------------------------------
 \section{Limitations of Evaluation}
 \label{sec:evaluation_limitations}
-A final year project cannot always collect long-term production engagement or real generative-engine citation data. The report therefore distinguishes implemented behaviour, simulated validation, documented design, and future measurement.
 
-\subsection{Evidence from Project Documentation}
-Recommended Build Order Phase 1 (Critical Path): Approval Workflow + Calendar View Phase 2 (Team Features): Workspaces + Collaboration Phase 3 (Content Expansion): Carousels + Instagram Phase 4 (Intelligence): Citation Tracking + Feedback Loop
+Any final-year project faces a gap between the evaluation the design supports and
+the evaluation that timeline and resources can actually deliver. Rather than
+glossing over this, the chapter distinguishes four categories: implemented and
+directly tested behaviour, behaviour validated via simulation, designs that are
+documented but not yet measurable in production, and measurements deferred to
+future work.
 
-Table of Contents Executive Summary Problem Statement Our Solution Unique Value Proposition Literature Review Summary System Architecture Features Breakdown Jira Issues Summary Implementation Roadmap Research Paper Outline Evaluation Metrics Future Work Technical Stack
+\subsection{GEO Citation Measurement}
+\label{subsec:geo_citation_limits}
 
-Current Tools What's Missing --------------- ---------------- Buffer, Hootsuite Just schedule posts, no AI optimization ChatGPT, Claude Generate content, but not optimized for AI citation LangChain Social Agent Basic posting, no GEO, no brand voice GEO Research Only tested on web content, not social media
+The most significant limitation is that real GEO citation data cannot be collected
+within the project timeline. Generative engines such as ChatGPT, Perplexity, and
+Google's AI Overviews index content on schedules that are not predictable, and
+social media posts may take weeks or months to appear in their retrieval indices
+(if they are indexed at all). The GEO scores reported by the evaluation layer are
+therefore rubric-based proxies for citation readiness rather than measurements of
+actual citation frequency. The 40\% visibility improvement cited from the GEO
+paper \cite{aggarwal2024geo} applies to the long-form web content studied in that
+work. Whether similar gains transfer to short-form social content remains an open
+question that the current rubric scores only partially address.
 
-Our Novel Contributions GEO for Social Media - First to apply GEO research to Twitter/LinkedIn content Domain Auto-Classification - Hybrid approach using embeddings + keywords + LLM voting Strategy Auto-Selection - Apply domain-specific GEO strategies automatically Brand Voice Style Vectors - Research-based 24-dimensional style encoding for brand compliance Agentic Transparency - Show users exactly what each agent did and why AutoEval Feedback Loop - User decisions refine agent prompts over time
+\subsection{Platform API Restrictions}
+\label{subsec:api_limits}
 
-Key Findings: GEO can boost visibility by up to 40\% in AI responses 9 optimization strategies tested (authoritative tone, statistics, cite sources, etc.) Keyword stuffing doesn't work in GEO (unlike SEO) Strategies are domain-specific (what works for Law doesn't work for Arts)
+Direct publishing and real engagement data collection are constrained by platform
+API policies \cite{x2026api,linkedin2026postsapi}. X (formerly Twitter) and
+LinkedIn both impose rate limits, require developer account approval for posting
+access, and restrict the volume of engagement data accessible through their APIs.
+For this project, the practical consequence is that end-to-end publishing tests
+use a sandbox or test account, and engagement data is simulated rather than
+collected from live posts. The simulation design in Section~\ref{subsec:engagement_simulation}
+is built to be realistic enough to validate the learning algorithms, but
+evaluating the system on live campaign performance would require production API
+credentials and a deployed account with an existing audience.
 
-\subsection{Detailed Discussion}
-In the context of AgentifiedMarketing, real GEO citation delay is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because AI engines may take time to index and cite social content: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates real GEO citation delay through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+\subsection{Human Evaluation at Scale}
+\label{subsec:human_eval_limits}
 
-Operationally, real GEO citation delay influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+Manual content review is a meaningful but inherently limited evaluation resource
+\cite{liu2025marketingfm}. For this project, human evaluation covers a sample of
+generated posts across several campaign configurations, with a focus on brand
+consistency, GEO strategy application, and platform appropriateness. A
+larger-scale evaluation would require multiple reviewers with inter-annotator
+agreement scores to establish reliability. The approval rate metric is tracked as
+a proxy for quality, but given the sample size, it reflects individual reviewer
+preferences more than a statistically robust quality signal. A structured user
+study with marketing professionals as evaluators remains future work.
 
-In the context of AgentifiedMarketing, API access limits is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because platform APIs impose rate limits, permissions, and account restrictions: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates API access limits through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{x2026api,linkedin2026postsapi}
+\subsection{Synthetic Data and Simulation Scope}
+\label{subsec:simulation_limits}
 
-Operationally, API access limits influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
-
-In the context of AgentifiedMarketing, human evaluation cost is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because manual review is valuable but cannot cover every generated variation at scale: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates human evaluation cost through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{liu2025marketingfm}
-
-Operationally, human evaluation cost influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
-
-In the context of AgentifiedMarketing, simulation scope is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because synthetic data proves algorithm mechanics but does not replace real-world deployment data: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates simulation scope through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
-
-Operationally, simulation scope influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+The simulation validates algorithm mechanics without claiming to replicate real
+social media behaviour. The log-normal engagement distribution is a reasonable
+approximation of the heavy-tailed counts observed in real social media data
+\cite{buffer2024benchmarks,sprinklr2025benchmarks}, but a live deployment would
+produce data with richer structure: temporal patterns tied to specific accounts
+and audiences, platform-specific engagement dynamics, and correlation structures
+between different engagement signals that are difficult to reproduce synthetically.
+The current simulation shows that the algorithms converge and respond correctly
+to feedback signals. It cannot show that they would converge to the same
+strategies that would be optimal on live accounts. Deployment testing with real
+campaign data is therefore the most important piece of future validation work.

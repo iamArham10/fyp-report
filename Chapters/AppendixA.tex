@@ -1,5 +1,6 @@
 \chapter{API Documentation}
 \label{app:api}
+
 \begin{table}[H]
 \centering
 \caption{Representative REST API endpoints}
@@ -8,34 +9,57 @@
 \toprule
 \textbf{Endpoint} & \textbf{Purpose} \\
 \midrule
-POST /api/v1/brand-profiles/ & Create a brand profile from samples or questionnaire responses. \\
-GET /api/v1/brand-profiles/ & List authenticated user's brand profiles. \\
-POST /api/v1/campaigns/ & Create a campaign brief. \\
-POST /api/v1/campaigns/{id}/generate/ & Start content generation pipeline. \\
-GET /api/v1/campaigns/{id}/contents/ & List generated content variants and scores. \\
-POST /api/v1/approvals/{id}/approve/ & Approve generated content for scheduling. \\
-POST /api/v1/scheduled-posts/ & Schedule approved content. \\
-GET /api/v1/analytics/summary/ & Return campaign and content performance metrics. \\
+POST /api/v1/brand-profiles/           & Create a brand profile from samples or questionnaire responses. \\
+GET  /api/v1/brand-profiles/           & List the authenticated user's brand profiles. \\
+POST /api/v1/campaigns/                & Create a campaign brief. \\
+POST /api/v1/campaigns/\{id\}/generate/ & Start the content generation pipeline. \\
+GET  /api/v1/campaigns/\{id\}/contents/ & List generated content variants and their scores. \\
+POST /api/v1/approvals/\{id\}/approve/  & Approve generated content for scheduling. \\
+POST /api/v1/scheduled-posts/          & Schedule approved content. \\
+GET  /api/v1/analytics/summary/        & Return campaign and content performance metrics. \\
 \bottomrule
 \end{tabular}
 \end{table}
-\section{API Design Summary}
+
+\section{API Design Principles}
 \label{sec:api_design_summary}
-The API layer exposes campaign, brand, approval, scheduling, and analytics operations through authenticated REST endpoints. Each endpoint should validate ownership and return structured errors.
 
-\subsection{Detailed Discussion}
-In the context of AgentifiedMarketing, request validation is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because serializers ensure that API inputs are shaped correctly before service logic runs: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates request validation through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+The API layer of AgentifiedMarketing exposes eight primary resource groups: campaign management, brand profile modelling, content generation, approval workflows, scheduled publishing, and analytics reporting. All endpoints sit behind token-based authentication, and every response follows a consistent JSON envelope so that the frontend can render status indicators, quality scores, and error messages from predictable field names.
 
-Operationally, request validation influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+Four principles shaped the concrete design choices behind these endpoints: validated inputs at the boundary, strict per-user ownership checks, thin views that delegate to service classes, and structured response payloads. The sections below explain each principle, why it matters inside a multi-stage AI pipeline, and how it surfaces in both testing and the user interface.
 
-In the context of AgentifiedMarketing, permission enforcement is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because authenticated users can only access their own workspaces, campaigns, and tokens: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates permission enforcement through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+\subsection{Request Validation at the Serializer Layer}
+\label{subsec:request_validation}
 
-Operationally, permission enforcement influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+Every inbound request passes through a DRF serializer before any business logic runs. Serializers enforce field types, required attributes, and cross-field constraints (for example, a campaign end date must be later than its start date), so invalid data is rejected before it can corrupt a running pipeline or produce a misleading AI generation result.
 
-In the context of AgentifiedMarketing, service delegation is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because views should call services rather than embedding workflow logic directly: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates service delegation through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+This matters more in AgentifiedMarketing than in a typical CRUD application because a single API call can trigger a long, multi-step agent chain. A brand-profile creation request carries writing samples or questionnaire answers that the brand-voice model will train on; if those samples arrive malformed, the downstream generation stage produces content that does not reflect the user's actual brand. Catching the problem early, at the serializer level, avoids silent failures that are harder to diagnose once the AI components are involved.
 
-Operationally, service delegation influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+From a testing standpoint, serializer validation is covered at three levels. Unit tests send malformed payloads directly to the serializer class and assert that the correct error keys are returned. Integration tests hit the endpoint through the test client to verify that the HTTP response code and error body match what the frontend expects. Acceptance scenarios replay representative marketer workflows, confirming that validation messages are legible to a non-technical user rather than exposing internal field names.
 
-In the context of AgentifiedMarketing, structured responses is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because frontend components need predictable fields for scores, status, and explanations: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates structured responses through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+\subsection{Ownership Enforcement and Permission Checks}
+\label{subsec:permission_enforcement}
 
-Operationally, structured responses influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+Authenticated users can only read and modify resources that belong to their own workspace. Brand profiles, campaigns, generated content, approvals, and scheduled posts are all scoped to the creating user's account; attempting to access another user's resource returns a \texttt{403 Forbidden} with a generic error body that does not reveal whether the resource exists.
+
+This scoping is applied consistently at the queryset level rather than inside individual view methods, which means a new view cannot accidentally skip the check by forgetting to call it. The design document records this as a deliberate architectural decision: because campaigns may contain commercially sensitive brand data and unpublished content drafts, leaking resources across user boundaries would represent a serious confidentiality failure, not just a minor access-control gap.
+
+Ownership enforcement also influences the analytics endpoint. The summary returned by \texttt{GET /api/v1/analytics/summary/} aggregates only the campaigns that belong to the requesting user, so an organisation with multiple accounts can share one AgentifiedMarketing instance without inadvertently exposing performance data across teams. Future multi-tenancy work will extend this model to support role-based sharing within a team, but the current single-owner design keeps the permission logic straightforward and auditable.
+
+\subsection{Service Delegation from Views}
+\label{subsec:service_delegation}
+
+View classes in the project are intentionally thin. They handle authentication, deserialise the request, call a service function, and serialise the result. Workflow logic, such as orchestrating the critic-generator loop or deciding when to fan out Celery tasks, lives in dedicated service modules rather than inside the view itself.
+
+This separation has practical consequences for the content generation endpoint (\texttt{POST /api/v1/campaigns/\{id\}/generate/}). The view accepts the request, verifies ownership, and then hands control to a \texttt{CampaignGenerationService} that coordinates the brand-voice embedder, the language model prompt builder, the critic scoring pass, and the Celery task dispatcher. Keeping that logic in a service class means it can be called from management commands and test fixtures without needing an HTTP request, which simplifies both local development and CI pipeline testing.
+
+The same pattern applies to the approval workflow. \texttt{POST /api/v1/approvals/\{id\}/approve/} delegates to an \texttt{ApprovalService} that validates the current content state, records the decision with a timestamp and the approving user's identity, and triggers the scheduler. The view itself never manipulates model fields directly, which means the approval business rules remain in one place and are not accidentally duplicated across views.
+
+\subsection{Structured and Explainable Response Payloads}
+\label{subsec:structured_responses}
+
+Frontend components throughout AgentifiedMarketing rely on predictable response shapes. Content list responses include a \texttt{quality\_score} field, a \texttt{platform} enum, and an \texttt{explanation} string generated by the critic agent. Analytics summary responses return nested objects for reach, engagement, and conversion metrics. These shapes are documented and enforced by output serializers, not assembled ad hoc in the view.
+
+The explainability requirement drives some of the less obvious field choices. A score presented without context is hard for a campaign owner to act on; a score accompanied by a short natural-language explanation (for example, ``brand tone match: high, but call-to-action is missing'') gives the user a clear next step. The critic agent produces this explanation as part of its evaluation pass, and the API contracts guarantee that the explanation travels all the way to the dashboard without being discarded by an intermediate serializer.
+
+Consistency in error responses follows the same logic. All validation failures, permission denials, and service-level errors return a JSON object with a \texttt{detail} key (or a \texttt{errors} map for field-level problems), a machine-readable \texttt{code} field, and, where relevant, a \texttt{trace\_id} that links the response to the server-side log entry. This makes integration debugging tractable: a frontend developer can copy the trace identifier and find the corresponding stack trace without needing direct database access.
