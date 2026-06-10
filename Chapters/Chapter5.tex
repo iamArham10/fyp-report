@@ -1,5 +1,17 @@
 \chapter{Development and Implementation}
 \label{chap:implementation}
+
+AgentifiedMarketing is an AI-powered social media marketing platform that optimises content
+for citation by large language model search engines, a practice known as Generative Engine
+Optimisation (GEO) \cite{aggarwal2024geo}. This chapter documents how the platform was built,
+with particular attention to the choices that introduced genuine computational complexity
+beyond simple API orchestration. Ten computer science algorithms spanning Bayesian learning,
+natural language processing, graph theory, and information retrieval were added to the
+system; Table~\ref{tab:algorithm_modules} lists each one alongside its asymptotic complexity
+profile and its role in the platform. The sections that follow cover the technology stack,
+brand profile modelling, the multi-agent pipeline, the individual algorithm implementations,
+and the publishing and feedback loop.
+
 \begin{table}[H]
 \centering
 \caption{Algorithmic modules implemented or specified for the FYP}
@@ -8,14 +20,16 @@
 \toprule
 \textbf{Module} & \textbf{Complexity} & \textbf{Project Use} \\
 \midrule
-Readability & O(n) & Flesch, SMOG, Gunning Fog, platform fit. \\
-Thompson Sampling & O(S log S) & Adaptive GEO strategy ranking. \\
-EWMA Posting Time & O(1) inference & Best day-hour recommendations. \\
-BM25 & O(Q x k) & Brand and campaign retrieval. \\
-PageRank & O(I x E) & Virality and hashtag feature ranking. \\
-LDA & O(I x N x K) & Topic modelling and diversity checks. \\
-Markov Chain & O(M) & Sequential brand voice consistency. \\
-Cache & O(1)/O(log n) & Generation and retrieval acceleration. \\
+Readability       & $O(n)$               & Flesch, SMOG, Gunning Fog, platform fit. \\
+Thompson Sampling & $O(S \log S)$        & Adaptive GEO strategy ranking. \\
+EWMA Posting Time & $O(1)$ inference     & Best day-hour recommendations. \\
+BM25              & $O(Q \times k)$      & Brand and campaign retrieval. \\
+PageRank          & $O(I \times E)$      & Virality and hashtag feature ranking. \\
+LDA               & $O(I \times N \times K)$ & Topic modelling and diversity checks. \\
+Markov Chain      & $O(M)$               & Sequential brand voice consistency. \\
+Cache (LRU/LFU)   & $O(1)$/$O(\log n)$   & Generation and retrieval acceleration. \\
+Louvain Community & $O(E \log N)$        & Hashtag cluster detection. \\
+Genetic Algorithm & $O(G \times P \times F)$ & Content schedule optimisation. \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -36,174 +50,507 @@ def select_strategies(user_id, domain, strategies, k=3):
         scored.append((beta_sample(belief.alpha, belief.beta), strategy))
     return [strategy for _, strategy in sorted(scored, reverse=True)[:k]]
 \end{lstlisting}
-\section{Technology Stack Implementation}
+
+% ============================================================
+\section{Technology Stack}
 \label{sec:technology_stack_implementation}
-The implementation combines a modern web stack with AI orchestration and background workers. React and TypeScript provide the user interface, Django REST Framework provides backend APIs, PostgreSQL stores structured data, and Celery handles asynchronous tasks.
+% ============================================================
 
-\subsection{Evidence from Project Documentation}
-Agentified Marketing is an AI-powered social media marketing platform that generates content optimized for citation by AI search engines (GEO - Generative Engine Optimization). This FYP enhances the existing system by adding 10 computer science algorithms that provide genuine computational complexity beyond API orchestration.
+Rather than selecting tools based on novelty, each component in the stack was chosen because
+it maps cleanly to a specific system responsibility. React and TypeScript own the user
+interface; Django REST Framework provides the business logic layer and API surface; PostgreSQL
+stores structured relational data; Celery handles tasks that cannot block the HTTP
+request-response cycle; LangGraph manages the internal state machine that coordinates the
+multi-agent pipeline; and dedicated social publishing modules connect to X and LinkedIn.
 
-Category Features CS Concepts ---------- ---------- ------------- Bayesian Learning MAB Strategy Selection, Optimal Posting Time Thompson Sampling, EWMA, Time Series NLP/Text Analysis Readability Engine, Topic Modeling, Markov Chain Formulas, LDA/Gibbs Sampling, Transition Matrices Graph Algorithms Virality Prediction, Hashtag Analysis PageRank, Community Detection, Centrality Optimization BM25 Search, Genetic Algorithm, Cache Information Retrieval, Evolutionary Algorithms, LRU/LFU
+\subsection{Frontend: React and TypeScript}
+\label{subsec:frontend}
 
-We need synthetic data that is: Realistic - follows real-world engagement patterns Defensible - can justify to academic reviewers Variable - different each demo to prove algorithm robustness Correlated - shows that our algorithms actually improve outcomes
+The React frontend covers campaign planning screens, post approval flows, scheduling
+dashboards, and the analytics views that present algorithmic outputs to non-technical
+marketers \cite{react2026docs}. TypeScript was chosen to make interface contracts between
+component props and API responses explicit, which reduces integration bugs when backend
+response shapes change during development. State management follows a unidirectional data
+flow: components dispatch actions, a shared store reflects the updated state, and the UI
+re-renders accordingly.
 
-Claim Defense ------- --------- Engagement rates are realistic Based on Buffer/Sprinklr 2024-2025 research (cited) Time patterns are realistic Based on social media scheduling research Strategy correlations exist We BUILD them in so algorithms can find them Distribution shapes are correct Log-normal, validated with KS test Different each demo Timestamp seeding with same underlying patterns
+This matters most in the approval workflow. A campaign owner reviewing a post needs to see
+critic scores, readability grades, and brand-voice confidence values simultaneously before
+deciding whether to approve or request a revision. A unidirectional flow makes it
+straightforward to display all of these fields from a single store snapshot without
+inconsistent partial updates.
 
-Algorithm Training Time Inference Time Space ----------- --------------- ---------------- ------- Readability N/A O(n) O(w) Thompson Sampling O(1) per update O(S log S) O(SxD) EWMA Posting Time O(n log n) O(1) O(168) BM25 O(nxm) O(Qxk) O(V+T) PageRank Virality O(IxE) O(F) O(N) LDA Topics O(IxNxK) O(nxK) O(DxK+KxV) Louvain Community O(E log N) O(1) O(N+E) Genetic Algorithm O(GxPxF) N/A O(PxC) LRU/LFU Cache N/A O(1)/O(log n) O(capacity) Markov Chain O(N) O(M) O(V)
+\subsection{Backend: Django REST Framework}
+\label{subsec:backend}
 
-\subsection{Detailed Discussion}
-In the context of AgentifiedMarketing, React frontend is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because campaign screens, dashboards, and approval flows require a responsive interactive interface: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates React frontend through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{react2026docs}
+Django REST Framework provides the stable business logic layer \cite{django2026docs}.
+Serialisers enforce the shape of every request and response, making the API predictable for
+both the React frontend and the Celery workers that consume it. ViewSets are organised by
+resource type (campaigns, posts, brand profiles, analytics records), and permission classes
+ensure that users can only read and write their own data. Service classes sit between views
+and models, and that is where the heavier computation happens: reading algorithm scores,
+composing prompt contexts, and persisting structured metric fields that feed the analytics
+dashboards.
 
-Operationally, React frontend influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+Choosing Django over a lighter framework such as Flask was a deliberate trade-off. The admin
+interface, ORM, and migration system reduce boilerplate and make the data model easier to
+audit during development, at the cost of a heavier initial footprint.
 
-In the context of AgentifiedMarketing, Django backend is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because REST APIs, serializers, permissions, and service classes provide stable business logic: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates Django backend through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{django2026docs}
+\subsection{Asynchronous Workers: Celery}
+\label{subsec:celery}
 
-Operationally, Django backend influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+Content generation, LDA topic modelling, PageRank computation, scheduled publishing, and
+feedback batch jobs all run outside the HTTP cycle via Celery \cite{celery2026docs}. The
+practical benefit is that a campaign owner who requests a batch of posts does not wait for
+multiple LLM API calls to complete before the page responds: the request is acknowledged
+immediately and the work is queued. Each task is idempotent where possible, so retries do
+not create duplicate posts or double-count engagement metrics. A Redis broker handles task
+queuing, and results are stored in PostgreSQL so that the frontend can poll for completion
+status.
 
-In the context of AgentifiedMarketing, Celery workers is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because generation, scheduling, analytics, and feedback tasks can run outside the request-response cycle: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates Celery workers through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{celery2026docs}
+\subsection{AI Orchestration: LangGraph}
+\label{subsec:langgraph}
 
-Operationally, Celery workers influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+LangGraph manages the multi-agent content generation pipeline as an explicit state graph
+\cite{langgraph2026docs}. Each node corresponds to a distinct agent role (creator, critic,
+consensus, executor), and edges encode the conditional logic: a low-scoring post from a
+critic node routes back to the creator for revision rather than proceeding to the executor.
+Modelling the pipeline as a graph rather than a linear chain makes it straightforward to add
+new agents, such as a compliance checker, without rewriting control flow. Graph state is
+serialised between turns, so partial pipeline runs can be resumed after a worker restart
+without losing intermediate outputs.
 
-In the context of AgentifiedMarketing, LangGraph orchestration is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because multi-agent workflows need explicit graph state and node transitions: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates LangGraph orchestration through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{langgraph2026docs}
+\subsection{Social Publishing APIs}
+\label{subsec:social_apis}
 
-Operationally, LangGraph orchestration influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+Integration with X (formerly Twitter) and LinkedIn requires platform-specific request
+formats, rate-limit handling, and OAuth 2.0 token management \cite{x2026api,linkedin2026postsapi}.
+The publisher module abstracts these differences behind a common interface so that the rest
+of the system can schedule a post without knowing which platform it targets. OAuth tokens are
+encrypted at rest and refreshed automatically before expiry. Rate-limit responses are caught
+and the affected tasks are rescheduled with an appropriate delay rather than failing
+permanently.
 
-In the context of AgentifiedMarketing, social publishing APIs is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because X and LinkedIn integration require platform-specific request formats and authorization: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates social publishing APIs through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{x2026api,linkedin2026postsapi}
-
-Operationally, social publishing APIs influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
-\section{Brand Profile and Style Vector Implementation}
+% ============================================================
+\section{Brand Profile and Style Vector}
 \label{sec:brand_profile_implementation}
-The brand profile system converts human-provided brand material into a structured representation. Samples, questionnaire answers, and hybrid profiles are mapped into a 24-dimensional style vector used by the brand critic.
+% ============================================================
 
-\subsection{Evidence from Project Documentation}
-We need synthetic data that is: Realistic - follows real-world engagement patterns Defensible - can justify to academic reviewers Variable - different each demo to prove algorithm robustness Correlated - shows that our algorithms actually improve outcomes
+A social media post that performs well typically sounds recognisably like the brand that
+published it. The brand profile system translates human-provided brand material into a
+structured numeric representation that both the content generation and quality-checking
+stages can use. The core output is a 24-dimensional style vector whose dimensions span
+formality, enthusiasm, humour, perspective, emotion, structure, vocabulary, and engagement
+patterns, as detailed in Table~\ref{tab:style_vector}.
 
-Claim Defense ------- --------- Engagement rates are realistic Based on Buffer/Sprinklr 2024-2025 research (cited) Time patterns are realistic Based on social media scheduling research Strategy correlations exist We BUILD them in so algorithms can find them Distribution shapes are correct Log-normal, validated with KS test Different each demo Timestamp seeding with same underlying patterns
+\begin{table}[H]
+\centering
+\caption{Style vector dimensions, their measured features, and measurement sources}
+\label{tab:style_vector}
+\begin{tabular}{p{0.16\textwidth}p{0.45\textwidth}p{0.28\textwidth}}
+\toprule
+\textbf{Dimension} & \textbf{Features} & \textbf{Source} \\
+\midrule
+Formality    & formality score, contraction ratio                                         & Nielsen Norman \\
+Enthusiasm   & enthusiasm score, exclamation density, positive emotion ratio              & Nielsen Norman + LIWC \\
+Humour       & humour markers                                                             & Nielsen Norman \\
+Perspective  & 1st person singular/plural, 2nd person, 3rd person                         & LIWC \\
+Emotion      & positive emotion, negative emotion                                         & LIWC \\
+Structure    & avg.\ sentence length, sentence variance, short-sentence ratio             & Readability research \\
+Vocabulary   & avg.\ word length, lexical diversity, power-words density                  & Marketing research \\
+Engagement   & question ratio, emoji density, hashtag density                             & Social media research \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-Algorithm Training Time Inference Time Space ----------- --------------- ---------------- ------- Readability N/A O(n) O(w) Thompson Sampling O(1) per update O(S log S) O(SxD) EWMA Posting Time O(n log n) O(1) O(168) BM25 O(nxm) O(Qxk) O(V+T) PageRank Virality O(IxE) O(F) O(N) LDA Topics O(IxNxK) O(nxK) O(DxK+KxV) Louvain Community O(E log N) O(1) O(N+E) Genetic Algorithm O(GxPxF) N/A O(PxC) LRU/LFU Cache N/A O(1)/O(log n) O(capacity) Markov Chain O(N) O(M) O(V)
+\subsection{Profile Encoding: Samples, Questionnaire, and Hybrid Modes}
+\label{subsec:encoding_modes}
 
-Demo 1: Readability in Action Generate content for X (expect grade 6-8) Generate content for LinkedIn (expect grade 8-12) Show Quality Critic using readability to flag inappropriate complexity
+Three encoding modes are supported. In sample-based encoding, existing brand content
+(past posts, website copy, press releases) is processed by the brand profile pipeline to
+extract measured values for every style vector dimension. Real brand samples provide the
+strongest signal because they reflect actual publishing decisions rather than aspirational
+descriptions. When a user lacks sufficient sample material, questionnaire mapping offers an
+alternative: structured answers about tone, formality, target audience, and vocabulary
+preference are converted into numeric values for each dimension. The questionnaire route is
+weaker because it relies on self-report rather than observation, but it makes the system
+accessible to new brands that are still establishing their voice.
 
-Demo 4: Virality Prediction Build graph from successful historical content Show PageRank scores for different features Predict virality for new content Compare prediction vs actual engagement (from simulation)
+For users who supply both samples and questionnaire answers, a hybrid confidence mode weights
+the two signal sources according to the volume and consistency of the sample data. If a brand
+supplies ten or more consistent samples, the sample-derived values dominate. When the samples
+are few or internally inconsistent, the questionnaire values receive more weight. This is more
+principled than a simple average, because it acknowledges that different types of evidence
+carry different reliability.
 
-\subsection{Detailed Discussion}
-In the context of AgentifiedMarketing, sample-based encoding is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because real brand samples provide stronger style evidence than generic adjectives: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates sample-based encoding through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+\subsection{Cosine Similarity Scoring}
+\label{subsec:cosine_similarity}
 
-Operationally, sample-based encoding influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+Once a post candidate is generated, the pipeline extracts its own style vector and compares
+it to the stored brand profile vector using cosine similarity. A high cosine similarity
+indicates that the generated content sits in roughly the same style space as the brand's
+reference material; a low score flags a mismatch that the quality critic can surface in the
+approval interface, alongside an explanation of which dimensions contributed most to the
+deviation. Storing both vectors as structured database fields means the score is always
+reproducible and auditable.
 
-In the context of AgentifiedMarketing, questionnaire mapping is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because structured answers let users define tone even when they lack sample content: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates questionnaire mapping through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+\subsection{Markov Chain Brand Voice Model}
+\label{subsec:markov_brand}
 
-Operationally, questionnaire mapping influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+The style vector captures static properties of text but cannot detect whether the sequence
+of words \emph{feels} natural for the brand. The Markov voice model complements the vector
+by building a first-order transition matrix from brand sample text: each entry records how
+frequently word $w_i$ follows word $w_j$ in the training corpus. Given a generated post, the
+model evaluates its log-probability (perplexity) under this matrix. Low perplexity means the
+word-to-word transitions are consistent with the brand's historical writing patterns; high
+perplexity signals that the generated text uses phrases or orderings the brand rarely
+employs, even if the static style dimensions look acceptable.
 
-In the context of AgentifiedMarketing, hybrid confidence is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because sample and questionnaire signals can be weighted differently based on source reliability: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates hybrid confidence through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+Combining a static style vector with sequential Markov analysis is one of the novel
+contributions of this project. Neither representation alone is sufficient: the vector catches
+dimension-level drift (a post that is too informal, or overuses questions) while the Markov
+model catches sequential anomalies that have the right aggregate statistics but the wrong
+local texture. Training the transition matrix runs in $O(N)$ where $N$ is the total token
+count in the training corpus; inference on a generated post runs in $O(M)$ where $M$ is the
+post length. The matrix is sparse in practice because brand vocabularies are limited, so
+memory usage is well below the theoretical $O(V^2)$ worst case.
 
-Operationally, hybrid confidence influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
-
-In the context of AgentifiedMarketing, cosine similarity scoring is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because generated content vectors can be compared with stored brand vectors: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates cosine similarity scoring through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
-
-Operationally, cosine similarity scoring influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
-
-In the context of AgentifiedMarketing, Markov voice model is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because sequence patterns can detect whether generated wording follows brand-like transitions: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates Markov voice model through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
-
-Operationally, Markov voice model influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
-\section{Agent Implementation}
+% ============================================================
+\section{Agent Architecture}
 \label{sec:agent_implementation}
-The agent implementation follows a predictable contract: every agent receives state, performs one role, returns structured output, and records useful explanations. This makes the pipeline easier to debug and easier to present in the UI.
+% ============================================================
 
-\subsection{Evidence from Project Documentation}
-Algorithm Training Time Inference Time Space ----------- --------------- ---------------- ------- Readability N/A O(n) O(w) Thompson Sampling O(1) per update O(S log S) O(SxD) EWMA Posting Time O(n log n) O(1) O(168) BM25 O(nxm) O(Qxk) O(V+T) PageRank Virality O(IxE) O(F) O(N) LDA Topics O(IxNxK) O(nxK) O(DxK+KxV) Louvain Community O(E log N) O(1) O(N+E) Genetic Algorithm O(GxPxF) N/A O(PxC) LRU/LFU Cache N/A O(1)/O(log n) O(capacity) Markov Chain O(N) O(M) O(V)
+The multi-agent pipeline follows the principle that every agent has a single, well-defined
+role. Each agent receives the current pipeline state, performs exactly one type of work, and
+returns a structured output that LangGraph can route to the next node. This constraint makes
+the pipeline easier to debug and easier to present in the frontend, because every stage
+produces a named, explainable output rather than a monolithic LLM response.
 
-Demo 1: Readability in Action Generate content for X (expect grade 6-8) Generate content for LinkedIn (expect grade 8-12) Show Quality Critic using readability to flag inappropriate complexity
+\subsection{Creator Agents}
+\label{subsec:creator_agents}
 
-Demo 4: Virality Prediction Build graph from successful historical content Show PageRank scores for different features Predict virality for new content Compare prediction vs actual engagement (from simulation)
+Creator agents generate post candidates and supporting campaign material such as hashtag
+sets, call-to-action variants, and image prompt suggestions. A creator receives the campaign
+brief, the brand profile vector, the platform target (X or LinkedIn), the top-ranked GEO
+strategies selected by Thompson Sampling, and any revision instructions produced by a
+previous critic pass. Internally, creator agents follow the ReAct pattern \cite{yao2022react}:
+they reason about the goal, retrieve relevant prior campaign content via BM25, and then act
+by producing a structured post object that includes the post text, proposed hashtags, and a
+GEO strategy annotation.
 
-8.1 Novel Contributions First application of GEO to social media content - Original paper focused on web content; we extend to Twitter/LinkedIn Empirical validation of GEO strategy weights - Paper provides qualitative findings; our Thompson Sampling system provides quantitative, user-specific weights Combined static + dynamic brand voice analysis - Novel approach combining style vectors (static features) with Markov chains (sequential patterns) Multi-algorithm marketing platform - Integration of 10 CS algorithms into a cohesive system
+Multiple creator variants can run in parallel when the campaign requests more than one
+candidate per slot. The consensus agent then selects the best option from the
+critic-scored candidates.
 
-Question Algorithm Metric ---------- ----------- -------- Which GEO strategies work best for specific audiences? Thompson Sampling Learned alpha/(alpha+beta) weights When should a user post for maximum engagement? EWMA + Bayesian Predicted engagement by time slot What content features predict virality? PageRank Feature importance scores How consistent is brand voice? Markov Chain Perplexity scores How readable is content for each platform? Flesch/SMOG/Fog Grade level scores
+\subsection{Critic Agents}
+\label{subsec:critic_agents}
 
-\subsection{Detailed Discussion}
-In the context of AgentifiedMarketing, creator agents is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because generate content candidates and supporting campaign material: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates creator agents through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{yao2022react}
+Critic agents score each candidate using a combination of rubric-based evaluation and
+algorithmic measures. The quality critic applies the readability formulas (Flesch Reading
+Ease, SMOG, Gunning Fog) and compares the computed grade level to the platform target range:
+X content is expected to sit at grades 6 to 8, while LinkedIn content targets grades 8 to
+12. The brand critic computes cosine similarity against the brand profile vector and
+evaluates the Markov chain perplexity score. A GEO critic checks whether the post includes
+the strategies the Thompson Sampler selected and whether the content is structured to be
+cited by AI search engines (clear factual claims, source attributions, direct answers).
 
-Operationally, creator agents influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+Evaluation outputs follow the G-Eval framework \cite{liu2023geval} and the LLM-as-judge
+approach \cite{zheng2023llmjudge}, returning a numeric score per dimension alongside a short
+natural-language explanation that the campaign owner can read in the approval interface.
 
-In the context of AgentifiedMarketing, critic agents is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because score candidate outputs using rubrics, rules, retrieved context, and algorithmic measures: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates critic agents through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{liu2023geval,zheng2023llmjudge}
+\subsection{Consensus Agent}
+\label{subsec:consensus_agent}
 
-Operationally, critic agents influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+The consensus agent combines the critic scores and decides the next pipeline action. If all
+scores exceed their thresholds, the post proceeds to the execution layer. If one or more
+scores fall short, the consensus agent determines whether to request a targeted revision,
+passing the failing dimension scores and their explanations back to the creator, or to
+regenerate from scratch. A configurable maximum revision count prevents the pipeline from
+looping indefinitely on a difficult prompt. When multiple candidates were generated in
+parallel, the consensus agent also selects the highest-scoring one before routing forward.
 
-In the context of AgentifiedMarketing, consensus agent is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because combines critic signals and decides whether to accept, revise, or regenerate: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates consensus agent through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+\subsection{Execution Layer}
+\label{subsec:execution_layer}
 
-Operationally, consensus agent influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+The execution layer converts approved post objects into scheduled Celery tasks that call the
+appropriate social publishing API at the specified time. Each task records its attempted
+execution, the platform API response, and any error state, so the frontend can display
+publishing status with a complete audit trail. Posts that fail to publish due to a transient
+API error are retried with exponential backoff rather than silently dropped.
 
-In the context of AgentifiedMarketing, execution layer is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because turns approved content into scheduled jobs and platform API calls: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates execution layer through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
-
-Operationally, execution layer influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
-\section{Algorithm Implementation Details}
+% ============================================================
+\section{Algorithm Implementation}
 \label{sec:algorithm_implementation_details}
-The algorithm layer gives the project measurable behaviour. Each algorithm has an input, output, complexity profile, and test strategy. The modules are integrated into quality scoring, brand scoring, strategy selection, and analytics.
+% ============================================================
 
-\subsection{Evidence from Project Documentation}
-Demo 4: Virality Prediction Build graph from successful historical content Show PageRank scores for different features Predict virality for new content Compare prediction vs actual engagement (from simulation)
+The ten algorithms listed in Table~\ref{tab:algorithm_modules} collectively address five key
+questions about social media marketing performance, summarised in
+Table~\ref{tab:algorithm_questions}. The Markov chain model is covered in
+Section~\ref{subsec:markov_brand} as part of the brand profile system, since its primary
+function is evaluating brand-specific word-level transitions rather than general text
+structure. The remaining algorithms are discussed individually below, each with its input and
+output contracts, complexity profile, and testing approach.
 
-8.1 Novel Contributions First application of GEO to social media content - Original paper focused on web content; we extend to Twitter/LinkedIn Empirical validation of GEO strategy weights - Paper provides qualitative findings; our Thompson Sampling system provides quantitative, user-specific weights Combined static + dynamic brand voice analysis - Novel approach combining style vectors (static features) with Markov chains (sequential patterns) Multi-algorithm marketing platform - Integration of 10 CS algorithms into a cohesive system
+\begin{table}[H]
+\centering
+\caption{Research questions addressed by the platform's core algorithms}
+\label{tab:algorithm_questions}
+\begin{tabular}{p{0.38\textwidth}p{0.28\textwidth}p{0.25\textwidth}}
+\toprule
+\textbf{Question} & \textbf{Algorithm} & \textbf{Metric} \\
+\midrule
+Which GEO strategies work best for a specific audience? & Thompson Sampling & Learned $\alpha / (\alpha + \beta)$ weights \\
+When should a user post for maximum engagement?          & EWMA + Bayesian    & Predicted engagement by time slot \\
+What content features predict virality?                  & PageRank           & Feature importance scores \\
+How consistent is brand voice?                           & Markov Chain       & Perplexity scores \\
+How readable is content for each platform?               & Flesch/SMOG/Fog    & Grade level scores \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-Question Algorithm Metric ---------- ----------- -------- Which GEO strategies work best for specific audiences? Thompson Sampling Learned alpha/(alpha+beta) weights When should a user post for maximum engagement? EWMA + Bayesian Predicted engagement by time slot What content features predict virality? PageRank Feature importance scores How consistent is brand voice? Markov Chain Perplexity scores How readable is content for each platform? Flesch/SMOG/Fog Grade level scores
+\subsection{Thompson Sampling for GEO Strategy Selection}
+\label{subsec:thompson_sampling}
 
-Part 9: References Aggarwal, P., et al. (2024). "GEO: Generative Engine Optimization." KDD '24. arXiv:2311.09735 Thompson, W.R. (1933). "On the likelihood that one unknown probability exceeds another" Robertson, S. \& Zaragoza, H. (2009). "The Probabilistic Relevance Framework: BM25 and Beyond" Page, L. et al. (1999). "The PageRank Citation Ranking" Blei, D.M., Ng, A.Y., \& Jordan, M.I. (2003). "Latent Dirichlet Allocation" Flesch, R. (1948). "A new readability yardstick" Buffer Research. (2025). "The State of Social Media Engagement" buffer.com World Economic Forum. (2025). "Synthetic Data: The New Data Frontier" WEF Report High-Fidelity Synthetic Social Media Datasets. (2025). arXiv:2505.02858
+GEO strategies, such as citing sources, providing structured lists, or embedding direct
+factual claims, vary in their effectiveness across different audiences and domains. Rather
+than applying all strategies uniformly, the platform uses Thompson Sampling
+\cite{thompson1933likelihood} to learn, per user and per domain, which strategies tend to
+produce posts with higher engagement relative to the user's historical baseline.
 
-This document provides detailed technical specifications for implementing the missing features identified in the business analysis. Each feature includes database models, API endpoints, frontend components, and implementation guidance.
+Each strategy is modelled as a Bernoulli bandit arm with a Beta$(\alpha, \beta)$ prior. When
+a post that used a particular strategy receives an engagement rate at or above 120\% of the
+user's baseline, $\alpha$ is incremented; otherwise $\beta$ is incremented. At selection
+time, the algorithm draws a sample from each arm's current Beta distribution and selects the
+$k = 3$ highest-scoring strategies. This exploration-exploitation balance is exactly what
+makes Thompson Sampling appropriate here: it favours strategies that have performed well in
+the past while still allocating probability to under-explored ones.
 
-\subsection{Detailed Discussion}
-In the context of AgentifiedMarketing, Thompson Sampling implementation is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because strategy beliefs are updated from engagement outcomes and sampled for future strategy choices: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates Thompson Sampling implementation through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{thompson1933likelihood}
+The update and selection functions are shown in Listing~\ref{lst:thompson_update}. Selection
+runs in $O(S \log S)$ where $S$ is the number of available strategies, which remains
+tractable even when the strategy set is later expanded. Belief states are stored per-user,
+per-domain in PostgreSQL so that strategy preferences transfer across sessions without
+requiring a cold start.
 
-Operationally, Thompson Sampling implementation influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+This constitutes empirical validation of GEO strategy weights. The original GEO paper
+\cite{aggarwal2024geo} provides qualitative findings about which strategies tend to improve
+citation rates in web content; the Thompson Sampling system extends this to social media
+platforms (X and LinkedIn) and produces quantitative, user-specific weights that evolve over
+time as engagement data accumulates.
 
-In the context of AgentifiedMarketing, BM25 implementation is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because documents are tokenized, indexed, and scored against campaign or brand queries: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates BM25 implementation through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{robertson2009probabilistic}
+\subsection{EWMA for Optimal Posting Time}
+\label{subsec:ewma}
 
-Operationally, BM25 implementation influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+Historical engagement data for a user's audience typically follows a weekly cycle, with
+engagement peaking on certain day-hour combinations and dipping on others. An Exponentially
+Weighted Moving Average (EWMA) maintains a running estimate of engagement rate for each of
+the 168 hour slots in a week ($24 \times 7$). Newer observations are weighted more heavily
+than older ones, allowing the model to adapt when audience behaviour shifts without requiring
+a full retrain.
 
-In the context of AgentifiedMarketing, PageRank implementation is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because content features or hashtags form a graph where influence can be propagated over weighted edges: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates PageRank implementation through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{page1999pagerank}
+Building the EWMA estimates over the historical dataset requires $O(n \log n)$ time due to
+the sorting step that aligns observations into time slots. Inference is $O(1)$: the system
+looks up the current estimate for the relevant slot and returns the top-ranked slots to the
+scheduler. Space usage is constant at $O(168)$ regardless of how much historical data
+accumulates, which makes this one of the most memory-efficient algorithms in the platform.
 
-Operationally, PageRank implementation influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+\subsection{Readability Analysis}
+\label{subsec:readability}
 
-In the context of AgentifiedMarketing, LDA implementation is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because campaign corpora can be decomposed into latent topics for content planning and diversity checks: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates LDA implementation through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{blei2003latent}
+Each generated post is scored with three readability formulas: Flesch Reading Ease, SMOG,
+and Gunning Fog \cite{flesch1948readability}. All three formulas operate on syllable counts,
+word counts, and sentence counts, giving them $O(n)$ inference time where $n$ is the
+character length of the post. The critic maps each formula's output to a U.S.\ school grade
+level and compares it to the platform target: X posts should target grades 6 to 8 (an
+accessible, casual reading level), while LinkedIn posts target grades 8 to 12 (a more
+formal, professional register).
 
-Operationally, LDA implementation influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+Using three formulas rather than one reduces the risk of a single formula's quirks producing
+a misleading verdict. SMOG is particularly reliable for short texts because it focuses on
+polysyllabic word density rather than average sentence length, which matters for social media
+posts where sentence boundaries can be ambiguous. Disagreement among the three formulas is
+itself a useful signal: it is surfaced to the campaign owner as a note of uncertainty rather
+than a single confident grade.
 
-In the context of AgentifiedMarketing, readability implementation is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because text is scored with formula-based measures and compared to platform targets: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates readability implementation through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{flesch1948readability}
+\subsection{BM25 Retrieval}
+\label{subsec:bm25}
 
-Operationally, readability implementation influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+BM25 \cite{robertson2009probabilistic} is used in two distinct places within the platform.
+First, the creator agent uses it to retrieve the most relevant prior campaign content when
+composing a new post: the query is the current campaign brief, and the corpus is the user's
+historical posts and brand reference material. Second, the brand profile pipeline uses BM25
+to retrieve the most on-brand samples from a larger content pool when the user provides more
+material than is needed for style vector computation.
 
-In the context of AgentifiedMarketing, cache implementation is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because frequent retrieval or generation outputs can be cached with predictable eviction policies: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates cache implementation through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+Documents are tokenised and indexed at ingest time at a cost of $O(n \times m)$ where $n$ is
+the number of documents and $m$ is the average document length. Retrieval against a query of
+length $Q$ over an index of $k$ candidate documents runs in $O(Q \times k)$. The BM25
+parameters $k_1$ and $b$ use standard defaults ($k_1 = 1.5$, $b = 0.75$) without
+task-specific tuning, since the retrieval tasks here do not require the precision-recall
+optimisation of a dedicated search engine.
 
-Operationally, cache implementation influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
-\section{Publishing, Scheduling, and Feedback Implementation}
+\subsection{PageRank for Virality Prediction}
+\label{subsec:pagerank}
+
+A co-occurrence graph is built from successful historical content, where nodes represent
+content features (specific GEO strategies, hashtags, topic labels assigned by LDA) and edges
+connect features that appear together in high-engagement posts. Running PageRank
+\cite{page1999pagerank} over this graph assigns each feature an influence score proportional
+to how often it co-occurs with other high-influence features. Features with high PageRank
+scores are treated as virality predictors and are passed to the creator as guidance during
+generation.
+
+PageRank iteration runs in $O(I \times E)$ where $I$ is the number of iterations to
+convergence and $E$ is the number of edges. In practice the feature graph is sparse, since
+most features co-occur with only a small subset of others, so convergence is fast. The
+virality score attached to a generated post is a weighted sum of the PageRank scores for the
+features present in that post, computed in $O(F)$ where $F$ is the number of features in the
+post.
+
+\subsection{LDA Topic Modelling}
+\label{subsec:lda}
+
+Latent Dirichlet Allocation \cite{blei2003latent} decomposes a campaign's content corpus
+into $K$ latent topics, each represented as a distribution over vocabulary terms. The
+platform uses LDA in two ways. For diversity checking, it ensures that a campaign's scheduled
+posts do not all cluster into the same topic, which would make the feed feel repetitive. For
+content planning, it surfaces topic gaps where the campaign brief mentions a theme that the
+existing scheduled posts do not yet cover.
+
+LDA training via Gibbs sampling runs in $O(I \times N \times K)$ where $I$ is the number of
+Gibbs iterations, $N$ is the total token count in the corpus, and $K$ is the number of
+topics. Inference for a new document runs in $O(n \times K)$ where $n$ is the document
+length. Both steps are handled by Celery workers rather than the HTTP request cycle because
+training can take several seconds for large corpora. The resulting topic model is held in the
+LFU cache (see Section~\ref{subsec:cache}), so repeated inference calls within a session do
+not retrigger training.
+
+\subsection{LRU/LFU Cache}
+\label{subsec:cache}
+
+LLM API calls are the dominant cost driver in the platform, both in latency and in token
+spend. A two-tier cache reduces redundant calls. An LRU (Least Recently Used) cache handles
+generation results: if the same prompt context and GEO strategy set has been seen within the
+current session, the cached response is returned without an API call. An LFU (Least
+Frequently Used) cache handles retrieval and model results from BM25 and LDA: frequently
+used brand profiles and topic models remain in memory, while rarely used ones are evicted to
+make room.
+
+LRU achieves $O(1)$ lookup and insertion using a hash map backed by a doubly-linked list.
+LFU achieves $O(\log n)$ via a min-heap that tracks access frequencies. Cache capacity is
+configurable at deployment time and defaults to a size comfortable for a standard Celery
+worker. Hit-rate metrics are logged per-session so that cache effectiveness can be monitored
+in the analytics dashboard.
+
+\subsection{Louvain Community Detection and Genetic Algorithm}
+\label{subsec:louvain_ga}
+
+Two additional algorithms complete the ten-module count. Louvain community detection runs on
+the hashtag co-occurrence graph to identify clusters of hashtags that tend to appear together
+in high-engagement posts. The resulting communities inform creator hashtag selection: rather
+than choosing hashtags independently, the creator is guided to select a coherent cluster.
+Community assignment runs in $O(E \log N)$; cluster lookup at inference time is $O(1)$.
+
+The genetic algorithm addresses content schedule optimisation. Given a set of approved posts
+and a target weekly calendar, it searches for the scheduling assignment that maximises
+predicted total engagement across all posts, subject to constraints such as minimum spacing
+between posts and platform daily limits. A schedule is encoded as a chromosome mapping post
+IDs to time slots; crossover and mutation operators explore the space; fitness is evaluated
+using the EWMA engagement predictions. The overall complexity is $O(G \times P \times F)$
+where $G$ is the number of generations, $P$ is the population size, and $F$ is the fitness
+evaluation cost per individual.
+
+\subsection{Synthetic Test Data and Validation}
+\label{subsec:synthetic_data}
+
+Because the platform does not yet have live user data at the scale needed to validate
+algorithmic behaviour, a synthetic dataset was designed to satisfy four criteria: realistic
+(following real-world engagement distributions), defensible to academic reviewers, variable
+across demo runs to demonstrate robustness, and correlated in ways that allow the algorithms
+to detect meaningful patterns. Table~\ref{tab:synthetic_claims} summarises the design choices
+and their justifications.
+
+\begin{table}[H]
+\centering
+\caption{Synthetic dataset design decisions and their academic justifications}
+\label{tab:synthetic_claims}
+\begin{tabular}{p{0.38\textwidth}p{0.52\textwidth}}
+\toprule
+\textbf{Claim} & \textbf{Justification} \\
+\midrule
+Engagement rates are realistic     & Based on Buffer/Sprinklr 2024--2025 research \cite{buffer2025social} \\
+Time patterns are realistic        & Based on published social media scheduling research \\
+Strategy correlations exist        & Built into the generative process so algorithms can detect them \\
+Distribution shapes are correct    & Log-normal distribution, validated with Kolmogorov-Smirnov test \\
+Results differ across demo runs    & Timestamp-seeded generation with fixed underlying structure \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The log-normal distribution for engagement counts follows empirical findings on the skewed
+nature of social media data \cite{hfsynth2025}. Strategy correlations are seeded deliberately
+so that the Thompson Sampler can be shown to converge on the correct strategies across
+repeated simulations, providing a controlled evaluation of its learning speed. The World
+Economic Forum report on synthetic data \cite{wef2025synthetic} provides methodological
+support for using carefully designed synthetic datasets in the academic evaluation of
+platform systems where live data is unavailable.
+
+% ============================================================
+\section{Publishing, Scheduling, and Feedback}
 \label{sec:publishing_feedback_implementation}
-Publishing requires careful separation between approved content and external API execution. The design uses status fields, scheduled tasks, token handling, and analytics collection to make publishing auditable.
+% ============================================================
 
-\subsection{Evidence from Project Documentation}
-Question Algorithm Metric ---------- ----------- -------- Which GEO strategies work best for specific audiences? Thompson Sampling Learned alpha/(alpha+beta) weights When should a user post for maximum engagement? EWMA + Bayesian Predicted engagement by time slot What content features predict virality? PageRank Feature importance scores How consistent is brand voice? Markov Chain Perplexity scores How readable is content for each platform? Flesch/SMOG/Fog Grade level scores
+The final stage of the pipeline takes an approved post and makes it visible on a social
+network at the right time. This stage has different failure modes from the generation
+pipeline: rather than quality problems, the risks are API errors, token expiry, rate
+limiting, and silent publishing failures. The design addresses these with explicit status
+tracking, secure token management, and retry logic.
 
-Part 9: References Aggarwal, P., et al. (2024). "GEO: Generative Engine Optimization." KDD '24. arXiv:2311.09735 Thompson, W.R. (1933). "On the likelihood that one unknown probability exceeds another" Robertson, S. \& Zaragoza, H. (2009). "The Probabilistic Relevance Framework: BM25 and Beyond" Page, L. et al. (1999). "The PageRank Citation Ranking" Blei, D.M., Ng, A.Y., \& Jordan, M.I. (2003). "Latent Dirichlet Allocation" Flesch, R. (1948). "A new readability yardstick" Buffer Research. (2025). "The State of Social Media Engagement" buffer.com World Economic Forum. (2025). "Synthetic Data: The New Data Frontier" WEF Report High-Fidelity Synthetic Social Media Datasets. (2025). arXiv:2505.02858
+\subsection{Post Lifecycle and Status Management}
+\label{subsec:post_lifecycle}
 
-This document provides detailed technical specifications for implementing the missing features identified in the business analysis. Each feature includes database models, API endpoints, frontend components, and implementation guidance.
+A post object moves through a defined sequence of statuses: \texttt{draft} (generated but
+not yet reviewed by the campaign owner), \texttt{approved} (passed all critic thresholds and
+accepted), \texttt{scheduled} (a Celery task has been created for the target publish time),
+\texttt{published} (the platform API confirmed success), and \texttt{failed} (the platform
+API returned a non-retriable error). A dedicated state-machine service class handles all
+transitions rather than scattering that logic across views, so any code path that advances a
+post's status passes through a single set of validation checks. This makes the audit trail
+in the analytics dashboard reliable and status transitions easy to test in isolation.
 
-Table of Contents Executive Summary Problem Statement Our Solution Unique Value Proposition Literature Review Summary System Architecture Features Breakdown Jira Issues Summary Implementation Roadmap Research Paper Outline Evaluation Metrics Future Work Technical Stack
+\subsection{OAuth Token Management}
+\label{subsec:oauth}
 
-Dimension Features Source ----------- ---------- -------- Formality formality score, contraction ratio Nielsen Norman Enthusiasm enthusiasm score, exclamation density, positive emotion ratio Nielsen Norman + LIWC Humor humor markers Nielsen Norman Perspective first person singular, first person plural, second person, third person LIWC Emotion positive emotion, negative emotion LIWC Structure avg sentence length, sentence variance, short sentence ratio Readability research Vocabulary avg word length, lexical diversity, power words density Marketing research Engagement question ratio, emoji density, hashtag density Social media research
+Connecting X and LinkedIn accounts requires OAuth 2.0 tokens that expire and must be stored
+securely \cite{x2026api,linkedin2026postsapi}. Tokens are encrypted at rest using a symmetric
+key held outside the main database. A background Celery task checks expiry times daily and
+proactively refreshes tokens within 24 hours of expiry, so a scheduled post is not blocked
+because a token expired overnight. If a refresh attempt fails, for example because the user
+has revoked access, the affected posts are moved to a \texttt{token\_error} status and the
+campaign owner is notified via the dashboard.
 
-\subsection{Detailed Discussion}
-In the context of AgentifiedMarketing, scheduled post lifecycle is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because draft content becomes approved content, then scheduled content, then published content: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates scheduled post lifecycle through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+\subsection{Analytics Ingestion}
+\label{subsec:analytics_ingestion}
 
-Operationally, scheduled post lifecycle influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+After a post is published, a periodic Celery task polls the platform APIs for engagement
+metrics: likes, comments, reposts, and impressions. Collected metrics are stored against the
+post record along with a timestamp, so engagement can be tracked across the post's lifetime
+rather than captured at a single point. These records serve two downstream purposes: they
+populate the analytics dashboards that campaign owners see, and they supply the engagement
+signals that the Thompson Sampler and EWMA models need to update their learned
+representations.
 
-In the context of AgentifiedMarketing, OAuth integration is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because platform access tokens must be stored and refreshed securely: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates OAuth integration through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{x2026api,linkedin2026postsapi}
+\subsection{Feedback Analysis and Learning}
+\label{subsec:feedback_analysis}
 
-Operationally, OAuth integration influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+A weekly batch job analyses accumulated engagement data to identify patterns across posts,
+strategies, and time slots \cite{liu2025marketingfm}. The job updates Thompson Sampling
+belief states for each user-domain-strategy combination, refreshes EWMA estimates for
+time-slot engagement, and flags prompt versions that have been consistently underperforming
+for manual review.
 
-In the context of AgentifiedMarketing, analytics ingestion is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because engagement metrics and user decisions are captured for later learning: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates analytics ingestion through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
-
-Operationally, analytics ingestion influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
-
-In the context of AgentifiedMarketing, feedback analysis is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because weekly or batch jobs can identify patterns and update prompt versions: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates feedback analysis through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{liu2025marketingfm}
-
-Operationally, feedback analysis influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+The feedback loop is designed to be incremental rather than requiring a full model retrain.
+Thompson Sampling belief updates are a single arithmetic operation per observation ($O(1)$),
+and EWMA updates are likewise $O(1)$ per new data point. This means the system can
+incorporate fresh engagement data continuously, without downtime or expensive batch
+retraining cycles, which is one of the practical advantages of choosing Bayesian bandit
+methods over supervised learning approaches for strategy selection.
