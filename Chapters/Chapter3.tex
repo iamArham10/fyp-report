@@ -1,5 +1,6 @@
 \chapter{Requirement Specifications}
 \label{chap:requirements}
+
 \begin{table}[H]
 \centering
 \caption{Primary actors and responsibilities}
@@ -15,11 +16,12 @@ AI agent pipeline & Generate, evaluate, revise, and explain campaign content. & 
 \bottomrule
 \end{tabular}
 \end{table}
+
 \begin{table}[H]
 \centering
 \caption{Functional requirements summary}
 \label{tab:functional_requirements}
-\begin{tabular}{p{0.46\textwidth}p{0.46\textwidth}}
+\begin{tabular}{p{0.10\textwidth}p{0.82\textwidth}}
 \toprule
 \textbf{ID} & \textbf{Requirement} \\
 \midrule
@@ -32,135 +34,242 @@ FR-06 & The system shall collect analytics and feed performance signals back int
 \bottomrule
 \end{tabular}
 \end{table}
+
+
+%% ─────────────────────────────────────────────────────────────
 \section{Stakeholder Analysis}
 \label{sec:stakeholder_analysis}
-The project serves campaign owners, reviewers, administrators, and the AI pipeline itself. The requirements are therefore written around workflows rather than isolated screens.
+%% ─────────────────────────────────────────────────────────────
 
-\subsection{Evidence from Project Documentation}
-Table of Contents Feature 1: Content Approval Workflow Feature 2: Content Calendar View Feature 3: Team Collaboration \& Workspaces Feature 4: Visual Content Generation (Carousels) Feature 5: Instagram Support Feature 6: Real GEO Citation Tracking Feature 7: Analytics to Agent Feedback Loop
+AgentifiedMarketing serves four actors whose needs shaped both the scope of features and how those features connect to each other. Table~\ref{tab:actors} lists each actor alongside their responsibilities; the subsections below go further and explain what each actor actually cares about, because those concerns drove specific design decisions throughout the system.
 
-Feature Priority Estimated Complexity Dependencies --------- ---------- --------------------- -------------- 1. Content Approval Workflow Critical Medium None 2. Content Calendar View Critical Medium Feature 1 (optional) 3. Team Collaboration High High None 4. Visual Content (Carousels) High High None 5. Instagram Support Medium Medium None 6. Real GEO Citation Tracking Medium High Feature 3 (workspaces) 7. Feedback Loop Medium High Features 1, 6
+The requirements in this chapter are written around workflows rather than individual screens. That choice reflects the nature of the product: the real value comes from joining campaign planning, brand modelling, content generation, quality evaluation, scheduling, analytics, and performance learning into one coherent process. Treating each screen in isolation would miss the dependencies between them.
 
-Recommended Build Order Phase 1 (Critical Path): Approval Workflow + Calendar View Phase 2 (Team Features): Workspaces + Collaboration Phase 3 (Content Expansion): Carousels + Instagram Phase 4 (Intelligence): Citation Tracking + Feedback Loop
 
-Agentified Marketing is an AI-powered social media marketing platform that generates content optimized for citation by AI search engines (GEO - Generative Engine Optimization). This FYP enhances the existing system by adding 10 computer science algorithms that provide genuine computational complexity beyond API orchestration.
+\subsection{Campaign Owner}
+\label{subsec:stakeholder_campaign_owner}
 
-Business Problem: Static GEO strategy weights, no engagement prediction, no adaptive learning from user-specific performance data.
+The campaign owner is the central user of the system. They create brand profiles, set up campaigns, evaluate AI-generated posts, and decide what goes live. Their practical needs come down to four things: speed, control over the final output, a clear record of what was decided and when, and confidence that the published content reflects the brand accurately.
 
-\subsection{Detailed Discussion}
-In the context of AgentifiedMarketing, campaign owner requirements is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because the main user needs speed, control, traceability, and brand consistency: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates campaign owner requirements through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+A social media post is not just a piece of text. For the campaign owner it is a decision point where audience intent, platform constraints, brand risk, GEO visibility, and timing all meet at once. The system needs to handle the heavy lifting algorithmically while giving the owner enough transparency to stay in control. That means readable score breakdowns, short natural-language explanations for why content was flagged or revised, and interfaces that surface the right information without overwhelming them with technical detail.
 
-Operationally, campaign owner requirements influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+From an architecture standpoint, every decision a campaign owner makes needs to be stored as structured state. This is what allows metrics to appear on dashboards and what gives the adaptive learning modules the data they need to improve future generation.
 
-In the context of AgentifiedMarketing, reviewer requirements is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because team review requires explicit status transitions, comments, and audit logs: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates reviewer requirements through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
 
-Operationally, reviewer requirements influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+\subsection{Reviewer}
+\label{subsec:stakeholder_reviewer}
 
-In the context of AgentifiedMarketing, administrator requirements is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because production operation requires secure credentials, queue monitoring, and integration health checks: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates administrator requirements through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+Reviewers sit between the AI pipeline and publication. They inspect generated posts, leave comments, and either approve items or send them back for revision. Unlike the campaign owner, a reviewer does not initiate generation; they work through an approval queue that surfaces everything waiting on their decision.
 
-Operationally, administrator requirements influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+What reviewers need from the system is predictability. They need clear status transitions so they always know where a piece of content stands, comment threads that stay attached to the specific post rather than living in a separate tool, and an audit trail that records who approved what and when. That last point matters especially in team environments where content decisions carry brand and compliance risk. The system therefore logs every state change with a timestamp and user identifier, making the review history fully traceable.
 
-In the context of AgentifiedMarketing, agent requirements is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because each agent needs structured inputs, outputs, and evaluation criteria: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates agent requirements through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+Comments left during review are not just stored as notes. They feed back into the agent pipeline when a revision is requested, so the feedback actually shapes the next version of the content rather than sitting unused in a thread.
 
-Operationally, agent requirements influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+
+\subsection{System Administrator}
+\label{subsec:stakeholder_admin}
+
+The administrator keeps the platform running. Their responsibilities include managing OAuth credentials for connected social accounts, monitoring Celery task queues, verifying integration health, and handling token rotation when credentials expire. They work through admin APIs and log dashboards rather than the main user interface, so their needs are different from those of the other two human actors.
+
+Because the platform depends on third-party APIs, the administrator also needs visibility into rate-limit status and failure rates. When publishing tasks fail, the system logs enough detail that the administrator can diagnose the problem without direct database access. Admin endpoints are kept on a separate URL namespace with their own permission class, so these sensitive views are not reachable through the same paths used by campaign owners and reviewers.
+
+
+\subsection{AI Agent Pipeline}
+\label{subsec:stakeholder_agent}
+
+The agent pipeline is treated as a first-class actor because it has its own inputs, outputs, and evaluation criteria at each stage. It is not a passive service that responds to API calls; it is an active participant in the workflow that generates content, scores it, decides whether to revise, and produces explanations that human actors read and act on.
+
+Each node in the LangGraph workflow needs a well-defined input schema and output schema. This matters for two reasons. First, it makes the pipeline testable at the node level, which is essential when the overall workflow has multiple conditional branches. Second, it means that individual nodes can be updated or replaced without breaking adjacent ones. The pipeline has no user interface of its own; it is triggered by backend jobs and its outputs surface in the approval interface and the analytics dashboard.
+
+
+%% ─────────────────────────────────────────────────────────────
 \section{Functional Requirements}
 \label{sec:functional_requirements}
-Functional requirements describe what the system must do. They cover user management, brand profile creation, campaign generation, evaluation, scheduling, publishing, analytics, and future workspace collaboration.
+%% ─────────────────────────────────────────────────────────────
 
-\subsection{Evidence from Project Documentation}
-Recommended Build Order Phase 1 (Critical Path): Approval Workflow + Calendar View Phase 2 (Team Features): Workspaces + Collaboration Phase 3 (Content Expansion): Carousels + Instagram Phase 4 (Intelligence): Citation Tracking + Feedback Loop
+Functional requirements describe what the system must do. They were derived from a combination of project planning documents, the algorithm design decisions, and the build order established during early development. Table~\ref{tab:functional_requirements} gives a compact reference; the subsections below explain the reasoning behind each requirement area and the design choices that follow from it.
 
-Agentified Marketing is an AI-powered social media marketing platform that generates content optimized for citation by AI search engines (GEO - Generative Engine Optimization). This FYP enhances the existing system by adding 10 computer science algorithms that provide genuine computational complexity beyond API orchestration.
+The build order reflects real dependency constraints between features rather than arbitrary prioritisation. Phase 1 delivers the approval workflow and content calendar because almost everything else depends on having stable state transitions in place. Phase 2 adds workspaces and team collaboration. Phase 3 expands the content types to carousels and Instagram. Phase 4 layers in real GEO citation tracking and the full analytics-to-agent feedback loop.
 
-Business Problem: Static GEO strategy weights, no engagement prediction, no adaptive learning from user-specific performance data.
+Table~\ref{tab:algorithm_questions} maps the key analytical questions the system is designed to answer to the algorithms that answer them.
 
-8.1 Novel Contributions First application of GEO to social media content - Original paper focused on web content; we extend to Twitter/LinkedIn Empirical validation of GEO strategy weights - Paper provides qualitative findings; our Thompson Sampling system provides quantitative, user-specific weights Combined static + dynamic brand voice analysis - Novel approach combining style vectors (static features) with Markov chains (sequential patterns) Multi-algorithm marketing platform - Integration of 10 CS algorithms into a cohesive system
+\begin{table}[H]
+\centering
+\caption{Analytical questions and the algorithms that address them}
+\label{tab:algorithm_questions}
+\begin{tabular}{p{0.42\textwidth}p{0.26\textwidth}p{0.24\textwidth}}
+\toprule
+\textbf{Question} & \textbf{Algorithm} & \textbf{Metric} \\
+\midrule
+Which GEO strategies work best for a specific audience? & Thompson Sampling & Learned $\alpha/(\alpha{+}\beta)$ weights \\
+When should a user post for maximum engagement? & EWMA + Bayesian & Predicted engagement by time slot \\
+What content features predict virality? & PageRank & Feature importance scores \\
+How consistent is brand voice across posts? & Markov Chain & Perplexity scores \\
+How readable is the content for each platform? & Flesch / SMOG / Fog & Grade level scores \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-Question Algorithm Metric ---------- ----------- -------- Which GEO strategies work best for specific audiences? Thompson Sampling Learned alpha/(alpha+beta) weights When should a user post for maximum engagement? EWMA + Bayesian Predicted engagement by time slot What content features predict virality? PageRank Feature importance scores How consistent is brand voice? Markov Chain Perplexity scores How readable is content for each platform? Flesch/SMOG/Fog Grade level scores
 
-\subsection{Detailed Discussion}
-In the context of AgentifiedMarketing, authentication and user management is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because only authorized users should access campaigns, brand data, and tokens: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates authentication and user management through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{django2026docs}
+\subsection{User Authentication and Management}
+\label{subsec:fr_auth}
 
-Operationally, authentication and user management influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+Only authorised users should be able to reach campaign data, brand profiles, and connected social tokens. The authentication layer uses JWT claims for API access and supports OAuth flows for linking third-party platform accounts. Role-based permissions ensure that campaign owners, reviewers, and administrators each see only the resources they are entitled to.~\cite{django2026docs}
 
-In the context of AgentifiedMarketing, brand profile management is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because users need a repeatable way to represent brand voice in machine-readable form: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates brand profile management through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+In practice this means that every API endpoint touching user-owned data must check ownership before returning anything. Cross-user access is blocked at the queryset level in Django rather than relying on application logic in individual views, which keeps the protection consistent regardless of which part of the codebase handles the request. Authentication is also the first capability to be tested, because almost every other requirement depends on knowing who the current user is before doing anything else.
 
-Operationally, brand profile management influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
 
-In the context of AgentifiedMarketing, campaign generation is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because generation must produce platform-specific outputs and not a generic single post: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates campaign generation through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+\subsection{Brand Profile Management}
+\label{subsec:fr_brand}
 
-Operationally, campaign generation influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+Users need a stable, machine-readable representation of their brand voice that can be attached to campaigns and used to guide content generation and evaluation. The system supports three input modes: uploading existing content samples, completing a structured tone-and-style questionnaire, or combining both.
 
-In the context of AgentifiedMarketing, approval workflow is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because teams need controlled transitions from draft to review to approval to scheduled publication: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates approval workflow through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+Internally, a brand profile is stored as a style vector encoding features such as vocabulary range, formality level, preferred sentence length, and tone classification. A Markov chain model runs alongside this to capture sequential stylistic patterns, things like how often the brand uses questions, how transitions between sentences tend to work, and what word-level bigram patterns recur. These two representations feed directly into the generation prompts and into the brand voice scoring module. The loop closes: what a user defines is exactly what the agent checks against when scoring.
 
-Operationally, approval workflow influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+Users see a preview of inferred brand traits after uploading samples so they can verify the profile makes sense before using it on a real campaign.
 
-In the context of AgentifiedMarketing, content calendar is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because scheduled content must be visible and adjustable across dates and platforms: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates content calendar through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
 
-Operationally, content calendar influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+\subsection{Campaign Generation}
+\label{subsec:fr_generation}
 
-In the context of AgentifiedMarketing, analytics and feedback is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because performance data must update adaptive modules and dashboards: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates analytics and feedback through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+Campaign generation is the core capability of the platform. A user provides a brief that specifies the product, target audience, domain, platform, and date range. The agent pipeline produces platform-specific posts in response, which means accounting for character limits, hashtag conventions, link-handling differences, and the different professional norms between X and LinkedIn.
 
-Operationally, analytics and feedback influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+Generation is not a single LLM call wrapped in an API endpoint. The pipeline runs through strategy selection using Thompson Sampling to pick GEO strategies that have historically worked for the given audience, content drafting, multi-dimensional quality scoring, and a conditional revision loop before results are returned. Each post comes back with a score breakdown across four dimensions: brand voice alignment, overall writing quality, platform fit, and GEO compliance. A short explanation accompanies each score so the campaign owner knows what drove the result, not just what the number was.
+
+The novel contribution here is the extension of GEO from web content to social media formats. The original GEO research focused on web pages; this system applies the same principles to Twitter and LinkedIn posts and uses Thompson Sampling to validate and update strategy weights empirically rather than relying on qualitative findings.
+
+
+\subsection{Approval Workflow}
+\label{subsec:fr_approval}
+
+Generated content moves through a defined set of states before it can be published: draft, in review, approved, revision requested, rejected, scheduled, and published. Every transition is logged with a timestamp and the user who triggered it, producing an audit trail that the team can refer back to.
+
+The approval queue shows reviewers only the items currently awaiting their decision. Comments are attached to specific content items rather than to a campaign-level thread, so the feedback context stays close to the content it describes. When a reviewer requests a revision, the original post and their comments are passed back through the agent pipeline together, which means the revision is informed by the specific feedback rather than starting from scratch. The revised post returns to the queue for another review cycle.
+
+This workflow was identified as the top-priority feature in the project plan, rated critical complexity with no dependencies, because so much of the rest of the system (content calendar scheduling, analytics attribution, feedback learning) relies on having stable and well-defined content states.
+
+
+\subsection{Content Calendar}
+\label{subsec:fr_calendar}
+
+Scheduled content needs to be visible across dates and platforms in one place. The content calendar gives campaign owners a chronological view of upcoming posts with filters by platform and campaign. Posts can be rescheduled, and the calendar reflects the current workflow state of each post so the team can see what is still pending review alongside what is confirmed and ready to go.
+
+The calendar was built after the approval workflow because it only makes sense to show scheduling information once content states are stable. Its main function is operational: it helps teams avoid posting conflicts between campaigns, maintain a consistent publishing cadence, and spot gaps in the schedule before they become problems.
+
+
+\subsection{Analytics and Feedback Loop}
+\label{subsec:fr_analytics}
+
+After posts go live, the platform pulls engagement data from the platform APIs and stores it against each post record. This data feeds two things: the analytics dashboard that campaign owners read, and the adaptive learning modules that improve future generation.
+
+The Thompson Sampling model updates its GEO strategy weights based on how well each strategy performed for a given audience. The EWMA-based time-slot model refines its engagement predictions as more observations come in. Both models improve with each campaign, which means the system gets more targeted over time rather than applying the same static strategy to every user. This feedback loop was classified as a medium-priority feature with dependencies on both the approval workflow and GEO citation tracking, so it is implemented in Phase 4 once those foundations are solid.
+
+
+%% ─────────────────────────────────────────────────────────────
 \section{Non-Functional Requirements}
 \label{sec:non_functional_requirements}
-Non-functional requirements define the quality attributes of the system: reliability, security, usability, maintainability, performance, scalability, and explainability.
+%% ─────────────────────────────────────────────────────────────
 
-\subsection{Evidence from Project Documentation}
-Business Problem: Static GEO strategy weights, no engagement prediction, no adaptive learning from user-specific performance data.
+Non-functional requirements define the quality attributes the system must meet regardless of which feature is running. They are as important as functional requirements because a platform that generates good content but handles tokens carelessly, locks up under moderate load, or produces recommendations nobody can understand will not survive in real use.
 
-8.1 Novel Contributions First application of GEO to social media content - Original paper focused on web content; we extend to Twitter/LinkedIn Empirical validation of GEO strategy weights - Paper provides qualitative findings; our Thompson Sampling system provides quantitative, user-specific weights Combined static + dynamic brand voice analysis - Novel approach combining style vectors (static features) with Markov chains (sequential patterns) Multi-algorithm marketing platform - Integration of 10 CS algorithms into a cohesive system
 
-Question Algorithm Metric ---------- ----------- -------- Which GEO strategies work best for specific audiences? Thompson Sampling Learned alpha/(alpha+beta) weights When should a user post for maximum engagement? EWMA + Bayesian Predicted engagement by time slot What content features predict virality? PageRank Feature importance scores How consistent is brand voice? Markov Chain Perplexity scores How readable is content for each platform? Flesch/SMOG/Fog Grade level scores
+\subsection{Security}
+\label{subsec:nfr_security}
 
-Part 9: References Aggarwal, P., et al. (2024). "GEO: Generative Engine Optimization." KDD '24. arXiv:2311.09735 Thompson, W.R. (1933). "On the likelihood that one unknown probability exceeds another" Robertson, S. \& Zaragoza, H. (2009). "The Probabilistic Relevance Framework: BM25 and Beyond" Page, L. et al. (1999). "The PageRank Citation Ranking" Blei, D.M., Ng, A.Y., \& Jordan, M.I. (2003). "Latent Dirichlet Allocation" Flesch, R. (1948). "A new readability yardstick" Buffer Research. (2025). "The State of Social Media Engagement" buffer.com World Economic Forum. (2025). "Synthetic Data: The New Data Frontier" WEF Report High-Fidelity Synthetic Social Media Datasets. (2025). arXiv:2505.02858
+The platform holds genuinely sensitive data. OAuth tokens for X and LinkedIn, user-owned brand profiles, and campaign content that has not yet been approved for public release all need protection. Every API endpoint that touches user-owned resources enforces ownership checks at the queryset level in Django, not in individual view logic. This prevents a user from accidentally receiving another user's data even if a view is written incorrectly.
 
-\subsection{Detailed Discussion}
-In the context of AgentifiedMarketing, security is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because OAuth tokens, JWT claims, and user-owned content require strict authorization: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates security through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+OAuth tokens are stored encrypted and never written to logs in plain text. JWT access tokens are short-lived; refresh token handling follows standard best practices. Administrator endpoints are separated from the main API by a distinct URL namespace and a dedicated permission class, so they are not reachable through normal user flows. Security is tested through a combination of unit checks on permission classes and integration tests that verify cross-user access is blocked across all major endpoints.
 
-Operationally, security influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
 
-In the context of AgentifiedMarketing, scalability is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because content generation and publishing tasks must run asynchronously for concurrent users: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates scalability through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{celery2026docs}
+\subsection{Scalability}
+\label{subsec:nfr_scalability}
 
-Operationally, scalability influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+Content generation and social media publishing are expensive operations that must not block the main web process. All long-running tasks are handed off to Celery workers backed by a Redis queue, which means they survive application restarts and can be scaled horizontally as the user base grows.~\cite{celery2026docs}
 
-In the context of AgentifiedMarketing, explainability is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because users should see why content was scored or revised, especially when AI systems make recommendations: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates explainability through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{liu2023geval}
+The frontend does not wait on a synchronous response for generation. Instead, it receives a task ID immediately and polls a status endpoint until the result is ready. This keeps the interface responsive while the pipeline runs. It also means that if a worker fails mid-task, the job can be retried without any user interaction. The architecture is designed to handle concurrent campaigns from different users without those workloads interfering with each other.
 
-Operationally, explainability influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
 
-In the context of AgentifiedMarketing, maintainability is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because services, agents, serializers, and frontend components should remain modular: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates maintainability through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{django2026docs,react2026docs}
+\subsection{Explainability}
+\label{subsec:nfr_explainability}
 
-Operationally, maintainability influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+Every score the system assigns to a piece of content must come with a reason. A campaign owner who sees a low brand voice score needs to know which specific features pushed it down, not just that the post did not pass. Similarly, when Thompson Sampling favours one GEO strategy over another, the system surfaces the current probability estimates so the user can see the basis for that recommendation.~\cite{liu2023geval}
 
-In the context of AgentifiedMarketing, performance is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because interactive pages should remain responsive even when generation runs in the background: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates performance through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+Explainability is a design constraint on the scoring module rather than a feature added on afterwards. The critic agent is required to produce structured explanations alongside numeric scores, and the serializer layer formats those explanations for display in the approval interface. This matters particularly for non-technical users who need to trust the system's recommendations without having to understand how Markov chains or Thompson Sampling work under the hood.
 
-Operationally, performance influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+
+\subsection{Maintainability}
+\label{subsec:nfr_maintainability}
+
+The codebase is organised so that its main components can be modified independently. Django apps are separated by domain: users, brands, campaigns, and analytics each live in their own module with their own models, serializers, services, and tests. The React frontend is componentised to match, so changes to the approval interface do not ripple into the calendar view.~\cite{django2026docs,react2026docs}
+
+The LangGraph agent pipeline follows the same principle. Each node has a defined input schema and output schema, which means individual nodes can be updated or replaced without rewriting adjacent ones. Tests are organised to reflect this separation: unit tests cover individual service methods and algorithm implementations, integration tests cover pipeline paths, and acceptance tests confirm that the full feature works correctly from a non-technical marketer's perspective.
+
+
+\subsection{Performance}
+\label{subsec:nfr_performance}
+
+Interactive pages such as the dashboard and content calendar should load in under two seconds on a standard connection. The generation pipeline has no strict time budget because LLM response times vary too much to make that practical, but users see a progress indicator immediately after submitting a campaign brief, so the perceived wait is managed even when the actual wait is long.
+
+Database queries use \texttt{select\_related} and \texttt{prefetch\_related} wherever relationships are traversed to avoid N+1 query patterns. Frequently filtered fields are indexed. The analytics dashboard aggregates at query time during this phase of development, which keeps the data model flexible. If query times become a problem at scale, the natural migration path is to pre-aggregate data on a scheduled basis.
+
+
+%% ─────────────────────────────────────────────────────────────
 \section{Use Cases and User Stories}
 \label{sec:use_cases}
-Use cases convert requirements into interaction scenarios. The most important scenario begins with a user creating a brand profile, then building a campaign, generating candidate posts, reviewing scores, approving content, and scheduling publication.
+%% ─────────────────────────────────────────────────────────────
 
-\subsection{Evidence from Project Documentation}
-Question Algorithm Metric ---------- ----------- -------- Which GEO strategies work best for specific audiences? Thompson Sampling Learned alpha/(alpha+beta) weights When should a user post for maximum engagement? EWMA + Bayesian Predicted engagement by time slot What content features predict virality? PageRank Feature importance scores How consistent is brand voice? Markov Chain Perplexity scores How readable is content for each platform? Flesch/SMOG/Fog Grade level scores
+Use cases turn requirements into concrete interaction scenarios. The main workflow moves from brand profile creation through campaign generation, review, scheduling, and publication, with a feedback step at the end that feeds post performance back into the system's learning models. Each use case below identifies the actor involved, describes the steps from their perspective, and notes what the system does in response.
 
-Part 9: References Aggarwal, P., et al. (2024). "GEO: Generative Engine Optimization." KDD '24. arXiv:2311.09735 Thompson, W.R. (1933). "On the likelihood that one unknown probability exceeds another" Robertson, S. \& Zaragoza, H. (2009). "The Probabilistic Relevance Framework: BM25 and Beyond" Page, L. et al. (1999). "The PageRank Citation Ranking" Blei, D.M., Ng, A.Y., \& Jordan, M.I. (2003). "Latent Dirichlet Allocation" Flesch, R. (1948). "A new readability yardstick" Buffer Research. (2025). "The State of Social Media Engagement" buffer.com World Economic Forum. (2025). "Synthetic Data: The New Data Frontier" WEF Report High-Fidelity Synthetic Social Media Datasets. (2025). arXiv:2505.02858
 
-\subsection{Detailed Discussion}
-In the context of AgentifiedMarketing, brand profile creation use case is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because the system transforms samples and questionnaire answers into a style vector: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates brand profile creation use case through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+\subsection{Creating a Brand Profile}
+\label{subsec:uc_brand_profile}
 
-Operationally, brand profile creation use case influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+\textbf{Actor:} Campaign owner.
 
-In the context of AgentifiedMarketing, campaign generation use case is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because the user gives a campaign brief and receives scored, editable posts: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates campaign generation use case through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+A new user registers and logs in. They navigate to the brand profiles section and choose to create a profile. Three input options are available: upload existing content samples such as past posts or marketing copy, complete a guided questionnaire about tone, formality, vocabulary preferences, and target register, or use both together for a richer signal.
 
-Operationally, campaign generation use case influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+The system processes the submitted inputs and constructs a style vector alongside a Markov chain model of the brand's sequential writing patterns. The user gives the profile a name and saves it. Before saving, the interface shows a preview of the inferred brand traits including formality level, vocabulary range, and tone classification so the user can confirm the profile matches their expectations. Once saved, the profile is available for selection in the campaign builder.
 
-In the context of AgentifiedMarketing, approval use case is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because a reviewer checks generated content, comments on it, and approves or requests changes: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates approval use case through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+This use case establishes the foundation for all subsequent generation. A weak profile will produce content that consistently misses the brand voice, so the preview step is important: it gives users a chance to catch problems before they affect a real campaign.
 
-Operationally, approval use case influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
 
-In the context of AgentifiedMarketing, publishing use case is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because approved content is scheduled and posted through platform APIs: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates publishing use case through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module. \cite{x2026api,linkedin2026postsapi}
+\subsection{Generating a Campaign}
+\label{subsec:uc_campaign_generation}
 
-Operationally, publishing use case influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+\textbf{Actor:} Campaign owner.
 
-In the context of AgentifiedMarketing, feedback learning use case is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because post outcomes update strategy beliefs and recommendation models: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates feedback learning use case through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+The user opens the campaign builder and selects a brand profile. They complete the campaign brief: product description, target audience, content domain for GEO strategy selection, target platform or platforms, and a date range. On submission, the system returns a task identifier immediately and starts the pipeline in the background.
 
-Operationally, feedback learning use case influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+The campaign owner tracks progress through a status indicator in the interface. When the pipeline finishes, the user sees a list of draft posts, each accompanied by a score breakdown across brand voice, quality, platform fit, and GEO compliance, along with a short natural-language explanation of the score. They can accept posts directly, edit them manually, or request a revision by leaving a comment that goes back through the pipeline. Individual posts can also be regenerated from scratch if the user wants a different direction entirely.
+
+The GEO strategy selection at the start of this workflow is where the Thompson Sampling model has its effect. It selects the strategies with the highest estimated probability of performing well for this audience based on prior campaign data, which means repeat users benefit from accumulated learning rather than starting from a fixed default every time.
+
+
+\subsection{Reviewing and Approving Content}
+\label{subsec:uc_approval}
+
+\textbf{Actor:} Reviewer, with final approval by campaign owner.
+
+The reviewer opens the approval queue and sees all posts currently in the ``in review'' state. For each item they read the post text, check the score breakdown, and make a decision. An approval moves the post forward to the scheduled state. A rejection ends the item's workflow. A revision request lets the reviewer leave a comment specifying what needs to change; the status updates to ``revision requested'' and the campaign owner is notified.
+
+The campaign owner can act on revision feedback in two ways. They can edit the post manually and resubmit it, or they can trigger a pipeline revision that sends the original post and the reviewer's comment back through the agent workflow together. The revised post re-enters the approval queue for another review cycle. Comments remain attached to the content item throughout this process so the full revision history is visible to both parties.
+
+
+\subsection{Scheduling and Publishing}
+\label{subsec:uc_publishing}
+
+\textbf{Actor:} Campaign owner.
+
+Once a post is approved, the campaign owner assigns it a scheduled time using the content calendar. The calendar view shows all approved and scheduled posts across platforms, making it straightforward to spot conflicts or gaps. At the scheduled time a Celery task picks up the post and sends it to the appropriate platform API.~\cite{x2026api,linkedin2026postsapi} The post status updates to ``published'' and the publication timestamp is recorded for the analytics module.
+
+If publishing fails, for example because of a rate-limit error from the platform API, the task retries on an exponential backoff schedule. After a defined number of retries the task is marked as failed and the campaign owner receives a notification so they can decide whether to reschedule manually. The failure and each retry attempt are logged so the administrator can inspect the history if needed.
+
+
+\subsection{Feedback and Learning}
+\label{subsec:uc_feedback}
+
+\textbf{Actor:} System (automated pipeline) and campaign owner (dashboard reader).
+
+After a post has been live for a configured period, the analytics module queries the platform API for engagement metrics including likes, reposts, comments, and impressions. These figures are stored against the post record. Two adaptive models then update: the Thompson Sampling model revises its GEO strategy weights based on whether the strategies used in that post performed well for the given audience, and the EWMA time-slot model updates its engagement predictions based on when the post was published and how it performed.
+
+The campaign owner sees the results on the analytics dashboard, which organises performance data by campaign, platform, and time period. The dashboard also shows which GEO strategies the system currently favours for their audience and how confidence in those strategies has shifted over time. Each campaign therefore makes the next one marginally more targeted. The feedback loop is the mechanism that transforms the platform from a content generator into a system that learns from the specific patterns of each user's audience.
