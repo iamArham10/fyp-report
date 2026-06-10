@@ -1,0 +1,198 @@
+%% ----------------------------------------------------------------
+%% AgentifiedMarketing Final FYP Report
+%% ----------------------------------------------------------------
+\documentclass[a4paper, 12pt, oneside]{uet_thesis}
+\graphicspath{{Figures/}}
+
+\usepackage[square, numbers, comma, sort&compress]{natbib}
+\usepackage{verbatim}
+\usepackage{url}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{tikz}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usetikzlibrary{shapes.geometric, arrows, positioning, fit, backgrounds, calc}
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{codestyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{blue},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    frame=single
+}
+\lstset{style=codestyle}
+\hypersetup{urlcolor=blue, colorlinks=true}
+\usepackage[compact]{titlesec}
+\titlespacing{\section}{0pt}{*0}{*0}
+\titlespacing{\subsection}{0pt}{*0}{*0}
+\titlespacing{\subsubsection}{0pt}{*0}{*0}
+\setlength{\parskip}{6pt}
+
+\begin{document}
+\frontmatter
+
+\title  {AgentifiedMarketing: A Multi-Agent AI System for Automated Social Media Marketing with Generative Engine Optimization}
+\session {2022 -- 2026}
+\advisor {Awais Hassan}
+\coadvisor {Maida Shahid}
+\authors {Taha Shahid \quad 2022-CS-197 \\
+          Muhammad Ahmar Shahid \quad 2022-CS-206 \\
+          Arham Imran \quad 2022-CS-209}
+
+\addresses  {\deptname \\ \univname}
+\date       {\today}
+\subject    {}
+\keywords   {Multi-Agent Systems, Generative Engine Optimization, Social Media Marketing, LangGraph, Retrieval-Augmented Generation, Natural Language Processing, Artificial Intelligence}
+
+\maketitle
+
+\setstretch{1.3}
+\fancyhead{}
+\rhead{\thepage}
+\lhead{}
+\pagestyle{fancy}
+
+\CertificationBSc{}
+\clearpage
+
+\Declaration{
+We declare that the work contained in this thesis is our own, except where explicitly stated otherwise. This work presents the design, implementation, and evaluation of AgentifiedMarketing, a multi-agent AI system for automated social media marketing that incorporates Generative Engine Optimization strategies, brand voice modelling, social publishing workflows, and algorithmic decision support. The research, development, and documentation have been conducted under the supervision of the project advisor and co-advisor. In addition, this work has not been submitted to obtain another degree or professional qualification.\\
+\bigskip
+
+Members Signature:
+\bigskip
+
+\rule[0em]{14em}{1.0pt} \\
+Taha Shahid (2022-CS-197)
+\\
+\\
+\rule[0em]{14em}{1.0pt} \\
+Muhammad Ahmar Shahid (2022-CS-206)
+\\
+\\
+\rule[0em]{14em}{1.0pt} \\
+Arham Imran (2022-CS-209)
+\\
+\\
+
+Date:~~~~ \rule[0em]{10em}{1.0pt}
+}
+\clearpage
+
+\setstretch{1.3}
+\acknowledgements{
+First and foremost, we express our deepest gratitude to Almighty Allah for the strength, patience, and guidance required to complete this final year project.
+
+We are grateful to our supervisor, Sir Awais Hassan, for his guidance throughout the project, and to our co-supervisor, Mam Maida Shahid, for her technical support and feedback. Their direction helped us shape AgentifiedMarketing from a product idea into a computer science project with clear architecture, algorithms, and evaluation criteria.
+
+We also thank our parents, teachers, friends, and classmates for their support during the development and documentation process. Finally, we acknowledge the open-source communities behind Django, React, LangChain, LangGraph, PostgreSQL, Celery, and other tools that made this project possible.
+}
+\clearpage
+
+\setstretch{1.3}
+\pagestyle{empty}
+\dedicatory{
+\textit{Dedicated to our parents,}\\
+\textit{whose support made this academic journey possible,}\\
+\textit{and to everyone building responsible AI systems}\\[0.6em]
+\textit{that make complex work more accessible.}
+}
+
+\pagestyle{fancy}
+\lhead{\emph{Contents}}
+\tableofcontents
+\lhead{\emph{List of Figures}}
+\listoffigures
+\lhead{\emph{List of Tables}}
+\listoftables
+
+\setstretch{1.5}
+\clearpage
+\lhead{\emph{Abbreviations}}
+\listofsymbols{ll}
+{
+\textbf{AI} & Artificial Intelligence \\
+\textbf{API} & Application Programming Interface \\
+\textbf{BM25} & Best Matching 25 Ranking Function \\
+\textbf{CORS} & Cross-Origin Resource Sharing \\
+\textbf{CRUD} & Create, Read, Update, Delete \\
+\textbf{DRF} & Django REST Framework \\
+\textbf{EWMA} & Exponentially Weighted Moving Average \\
+\textbf{FYP} & Final Year Project \\
+\textbf{GEO} & Generative Engine Optimization \\
+\textbf{JWT} & JSON Web Token \\
+\textbf{LDA} & Latent Dirichlet Allocation \\
+\textbf{LLM} & Large Language Model \\
+\textbf{MAB} & Multi-Armed Bandit \\
+\textbf{MAS} & Multi-Agent System \\
+\textbf{NLP} & Natural Language Processing \\
+\textbf{OAuth} & Open Authorization \\
+\textbf{ORM} & Object-Relational Mapping \\
+\textbf{RAG} & Retrieval-Augmented Generation \\
+\textbf{REST} & Representational State Transfer \\
+\textbf{SEO} & Search Engine Optimization \\
+\textbf{SRS} & Software Requirements Specification \\
+\textbf{UI} & User Interface \\
+\textbf{UX} & User Experience \\
+}
+
+\addtotoc{Abstract}
+\abstract{
+AgentifiedMarketing is an AI social media marketing platform designed to automate content creation, evaluation, and scheduling while bringing Generative Engine Optimization into everyday workflows. We started this project because online discovery is shifting. People rely more on AI answer engines, yet brands still need to post consistent and credible content across different platforms. To solve this, we built a system using a React and TypeScript frontend connected to a Django backend with PostgreSQL, Celery, and Redis. The core of the platform is a LangGraph multi-agent architecture. In this setup, creator agents classify campaigns, pick marketing strategies, write copy, and create visual prompts. Then, critic agents step in to check if the content matches the brand voice, fits the platform, and follows GEO rules. A consensus layer acts as the final judge to either approve, schedule, or ask for revisions. We wanted to go beyond simple API calls, so we added several algorithms to give the project proper computer science depth. For instance, we use Thompson Sampling to adapt our GEO strategies, EWMA to figure out the best times to post, and BM25 for search. We also included PageRank and hashtag analysis to spot viral trends, along with LDA topic modeling, Markov chains for brand voice, genetic algorithms for scheduling, and custom cache policies. These tools make the system's decisions easy to measure and explain. This report details our entire journey, covering the requirements, background research, system design, implementation, and testing, as well as the project's limitations and future plans.
+\vfill
+\noindent\textbf{Keywords:} Multi-Agent Systems, Generative Engine Optimization, Social Media Marketing, LangGraph, Django, React, Brand Voice, Retrieval-Augmented Generation, Thompson Sampling, BM25, PageRank.
+}
+\clearpage
+
+\mainmatter
+\pagestyle{fancy}
+\fancyhead{}
+\rhead{\thepage}
+\lhead{\emph{\leftmark}}
+\renewcommand{\chaptermark}[1]{\markboth{\chaptername\ \thechapter:\ #1}{}}
+\onehalfspacing
+
+\input{./Chapters/Chapter1}
+\input{./Chapters/Chapter2}
+\input{./Chapters/Chapter3}
+\input{./Chapters/Chapter4}
+\input{./Chapters/Chapter5}
+\input{./Chapters/Chapter6}
+\input{./Chapters/Chapter7}
+
+\addtocontents{toc}{\vspace{2em}}
+\appendix
+\input{./Chapters/AppendixA}
+\input{./Chapters/AppendixB}
+
+\addtocontents{toc}{\vspace{2em}}
+\backmatter
+\label{References}
+\lhead{\emph{References}}
+\renewcommand{\chaptermark}[1]{}
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

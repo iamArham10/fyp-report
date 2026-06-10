@@ -1,0 +1,50 @@
+\chapter{Code Samples}
+\label{app:code}
+
+\begin{lstlisting}[language=Python, caption={Brand profile style vector structure}, label={lst:style_vector}]
+FEATURE_NAMES = [
+    "formality_score", "humor_markers", "enthusiasm_score",
+    "first_person_singular_ratio", "first_person_plural_ratio",
+    "second_person_ratio", "third_person_ratio",
+    "positive_emotion_ratio", "negative_emotion_ratio",
+    "avg_sentence_length", "sentence_length_variance",
+    "short_sentence_ratio", "question_ratio", "exclamation_density",
+    "contraction_ratio", "avg_word_length", "lexical_diversity",
+    "power_words_density", "emoji_density", "hashtag_density",
+    "mention_density", "uppercase_ratio", "punctuation_density",
+    "achievement_orientation",
+]
+\end{lstlisting}
+
+\begin{lstlisting}[language=Python, caption={Simplified approval state transition check}, label={lst:approval_transition}]
+VALID_TRANSITIONS = {
+    "draft": ["pending_review"],
+    "pending_review": ["approved", "revision_requested", "rejected"],
+    "revision_requested": ["pending_review", "draft"],
+    "approved": ["pending_review"],
+    "rejected": ["draft"],
+}
+
+def validate_transition(current_status, new_status):
+    if new_status not in VALID_TRANSITIONS.get(current_status, []):
+        raise ValidationError(
+            f"Cannot transition from {current_status} to {new_status}"
+        )
+\end{lstlisting}
+
+\section{Implementation Notes}
+\label{sec:implementation_notes}
+The code samples show the kind of structured implementation expected in the project: explicit feature lists, clear state transitions, and service-level validation.
+
+\subsection{Detailed Discussion}
+In the context of AgentifiedMarketing, style vectors is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because brand voice is stored in explicit dimensions instead of an uninspectable prompt: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates style vectors through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+
+Operationally, style vectors influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+
+In the context of AgentifiedMarketing, approval state machine is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because workflow state transitions are controlled and testable: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates approval state machine through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+
+Operationally, approval state machine influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+
+In the context of AgentifiedMarketing, agent contracts is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because agents should return structured outputs so scores and explanations can be displayed: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates agent contracts through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+
+Operationally, agent contracts influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.

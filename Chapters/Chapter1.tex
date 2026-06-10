@@ -1,0 +1,105 @@
+\chapter{Introduction}
+\label{chap:introduction}
+
+\begin{table}[H]
+\centering
+\caption{Problem-solution mapping for AgentifiedMarketing}
+\label{tab:problem_solution}
+\begin{tabular}{p{0.30\textwidth}p{0.31\textwidth}p{0.31\textwidth}}
+\toprule
+\textbf{Problem} & \textbf{Observed Gap} & \textbf{Project Response} \\
+\midrule
+Content creation bottleneck & Manual campaign writing is slow and inconsistent across platforms. & Automated platform-specific copywriting agents. \\
+Brand voice drift & Generic LLM output does not preserve a company's identity. & Brand profiles, style vectors, RAG context, and critic scoring. \\
+AI discovery shift & Generative answer engines cite and summarize sources differently from search result pages. & GEO-aware strategy selection and scoring. \\
+Limited transparency & Users do not know why AI tools generated or rejected a post. & Agent logs, evaluation cards, score explanations, and revision loops. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=1.4cm, every node/.style={font=\small}, box/.style={rectangle, rounded corners, draw=black!60, fill=blue!6, minimum width=3.1cm, minimum height=0.9cm, align=center}, critic/.style={rectangle, rounded corners, draw=black!60, fill=orange!12, minimum width=3.1cm, minimum height=0.9cm, align=center}, arrow/.style={->, thick}]
+\node[box] (input) {Campaign Brief\\Brand Profile\\Audience};
+\node[box, right=of input] (domain) {Domain\\Classifier};
+\node[box, right=of domain] (strategy) {Marketing\\Strategist};
+\node[box, below=of strategy] (copy) {Platform\\Copywriters};
+\node[critic, left=of copy] (critics) {Brand, Quality\\and GEO Critics};
+\node[box, left=of critics] (consensus) {Consensus\\Agent};
+\node[box, below=of consensus] (publish) {Scheduling\\and Publishing};
+\node[box, right=of publish] (analytics) {Analytics\\and Feedback};
+\draw[arrow] (input) -- (domain);
+\draw[arrow] (domain) -- (strategy);
+\draw[arrow] (strategy) -- (copy);
+\draw[arrow] (copy) -- (critics);
+\draw[arrow] (critics) -- (consensus);
+\draw[arrow] (consensus) -- (publish);
+\draw[arrow] (publish) -- (analytics);
+\draw[arrow] (analytics.east) .. controls +(2.0,1.4) and +(0,-1.8) .. (strategy.south);
+\end{tikzpicture}
+\caption{AgentifiedMarketing multi-agent content generation and feedback pipeline}
+\label{fig:multi_agent_pipeline}
+\end{figure}
+
+This chapter introduces AgentifiedMarketing, explains the problems it is trying to solve, and defines what is in and out of scope for this report. It also describes how the rest of the report is organized.
+
+\section{Project Overview}
+\label{sec:project_overview}
+
+AgentifiedMarketing is a final year project that builds an AI-powered social media marketing platform using a multi-agent system. Instead of sending one big prompt to a language model and publishing whatever comes back, the platform runs a structured pipeline where different agents handle strategy, writing, criticism, and scheduling as separate steps. Users can follow exactly what each agent did, see the scores a post received, and understand why something was accepted or revised. This kind of transparency is one of the things that separates this project from existing tools \cite{davenport2020ai, dwivedi2021digital}.
+
+The platform covers the full lifecycle of a social media campaign. A user provides a campaign brief and a brand profile. The system then classifies the content domain, selects an appropriate marketing strategy, generates platform-specific posts for LinkedIn and X, runs those posts through brand, quality, and GEO critics, reaches a consensus decision, and schedules the approved content. After posts go live, analytics feed back into the pipeline and influence how future content is generated. Figure~\ref{fig:multi_agent_pipeline} shows how these stages connect, and Table~\ref{tab:problem_solution} maps the core problems to the system's responses.
+
+One of the novel contributions of this project is applying Generative Engine Optimization (GEO) to social media content. GEO is an emerging research area focused on how content can be written to increase the chances of being cited or surfaced by AI answer engines like ChatGPT, Perplexity, and Claude \cite{aggarwal2024geo}. Most existing GEO research has been tested on long-form web articles. This project is among the first to bring those strategies into short-form social media posts, adapting them for the character limits and tone conventions of each platform.
+
+Brand voice is another core concern. Users define their brand's tone, formality, and writing style through a brand profile, and the system encodes this into a 24-dimensional style vector \cite{aaker1997brand}. A dedicated BrandCriticAgent uses this vector to score each generated post for brand alignment. This makes brand compliance a measurable, repeatable check rather than a subjective read-through before publishing. If a post scores below the acceptable threshold, it is sent back for revision with an explanation of which dimensions it failed on.
+
+The project also has a deliberate algorithmic focus. Domain classification uses a hybrid approach that combines sentence embeddings, keyword signals, and LLM voting to produce a confident domain label \cite{blei2003latent, robertson2009probabilistic}. The critic agents produce numeric scores alongside natural language explanations. A consensus agent weighs these scores and decides whether a post moves forward, needs revision, or gets rejected. All of this is logged and exposed to the user, so the system behaves more like a transparent decision-making process than a black box. This design responds to a broader shift in how AI tools are expected to operate: users want to understand what happened, not just receive an output \cite{liu2025marketingfm}.
+
+
+\section{Problem Statement}
+\label{sec:problem_statement}
+
+Social media marketing today requires jumping between several different tools, each built for a different piece of the job. Scheduling platforms like Buffer and Hootsuite manage timing well but do not generate or evaluate content. General-purpose language models like ChatGPT and Claude can write posts but have no knowledge of a brand's voice, no understanding of platform conventions, and no way to assess whether the content will perform well in AI-powered search. GEO research exists but has only been tested on long-form web content so far, not on social media posts \cite{aggarwal2024geo}. The result is that marketing teams still do most of the work manually: writing drafts, checking tone, deciding what to post, and tracking performance across platforms \cite{davenport2020ai, dwivedi2021digital}.
+
+This fragmentation creates real operational pressure. Writing posts from scratch takes time that most small teams simply do not have. When they do use AI tools, the output often sounds generic. A language model that knows nothing about a brand will produce content that could belong to any company, and that inconsistency erodes audience trust over time. The problem is not just about individual post quality, it is about maintaining a consistent identity across dozens of posts, platforms, and campaigns. No existing tool measures this consistency or flags when it breaks down \cite{liu2025marketingfm}.
+
+LinkedIn and X also have different conventions that a single content generator cannot handle well. LinkedIn audiences expect a more formal and informative tone. Posts tend to be longer, cite industry context, and carry a professional framing. X is shorter, more conversational, and often depends on timely references or engagement hooks to get traction. A tool that produces one version of a post and applies it to both platforms will produce content that fits neither well. AgentifiedMarketing handles this with separate platform-specific copywriting agents that understand these differences and generate content accordingly.
+
+Transparency is another significant gap in existing tools. When an AI system rejects a post or produces a low-quality output, users typically receive no explanation. They cannot tell whether the issue was tone, length, factual accuracy, or something else entirely. This makes it impossible to learn from the system or to make a confident decision about whether to override it. AgentifiedMarketing attaches scores and plain-language explanations to every output, so users always know what happened and what to adjust \cite{liu2023geval}. Agent logs preserve a full record of what each agent produced and why, which also makes the system easier to audit and improve over time.
+
+Search behavior is shifting in a way that most marketing tools have not yet caught up with. AI answer engines like Perplexity, ChatGPT, and others now summarize and cite sources rather than just returning links. If a brand's content is not structured in a way that these engines find useful, it will simply not appear in their answers, regardless of how well the post performs on the social platform itself \cite{aggarwal2024geo}. GEO strategies address this by shaping tone, structure, and framing at the generation stage rather than as a post-hoc review. Applying GEO inside the content pipeline, before a post is published, is one of the key things this project does differently from both scheduling tools and general-purpose writing assistants.
+
+Finally, feedback is scarce and slow in social media marketing. Real engagement data such as likes, shares, and comments takes time to arrive, and even then it is not always clear what caused a post to perform well or poorly. The feedback loop in AgentifiedMarketing treats user approval and rejection decisions as an immediate signal that is used to refine agent prompts over time. This means the system can improve gradually without depending on external engagement data, which is especially useful in the early stages of a campaign before meaningful analytics are available.
+
+
+\section{Objectives and Scope}
+\label{sec:objectives_scope}
+
+The main goal of this project is to build a working web application that demonstrates a credible, end-to-end AI pipeline for social media marketing. The system should not be a thin wrapper around an LLM API. It needs to include domain classification, brand voice modelling, content scoring, and feedback learning as distinct components that can each be tested and evaluated independently. As a computer science final year project, it also needs to make a demonstrable algorithmic contribution, not just connect existing third-party services together.
+
+The primary technical objectives are:
+
+\begin{itemize}
+    \item Build a multi-agent content generation pipeline using LangGraph and LangChain.
+    \item Implement a domain classifier that combines sentence embeddings, keyword matching, and LLM voting.
+    \item Encode brand voice as a 24-dimensional style vector and use it for critic-based scoring.
+    \item Select and apply GEO strategies automatically based on the classified content domain.
+    \item Provide full agent transparency through logs, score cards, and revision history.
+    \item Integrate scheduling and publishing for LinkedIn and X.
+    \item Collect post analytics and use user feedback to refine agent prompts over time.
+\end{itemize}
+
+There are also secondary objectives focused on usability. Campaign owners who are not technical should be able to read the score explanations, understand why a post was revised, and act on the feedback without needing to understand how the underlying agents work. This means the frontend needs to present agent decisions in plain language, and the backend needs to return structured, explainable API responses rather than raw model outputs. The platform is designed to be useful to a non-technical marketer, not just to an AI engineer who knows how the system is built.
+
+The scope of this report covers everything from campaign creation and brand profile setup through content generation, evaluation, scheduling, and analytics. Components that are fully built and tested are described with implementation detail. Components that are designed but not yet implemented are clearly marked as planned work throughout the report, so there is always a clear boundary between what the system currently does and what is intended for a future version.
+
+Out of scope for this version of the project are support for platforms beyond LinkedIn and X, full conversational campaign management through a chat interface, and paid promotion management. Expanding to other platforms like Instagram or TikTok introduces different media types, different content formats, and different audience behaviors, which represents a substantial addition in scope. These directions are documented in the future work section, along with the design decisions that would need to change to support them.
+
+
+\section{Report Organization}
+\label{sec:report_organization}
+
+The rest of the report is organized as follows. Chapter 2 covers background work relevant to the project, including GEO research, multi-agent system architectures, brand voice modelling techniques, and a review of existing social media marketing tools. Chapter 3 defines the system requirements, covering both functional requirements for each pipeline component and non-functional requirements around performance, traceability, and usability. Chapter 4 describes the system design and architecture, including data models, agent roles, API structure, and the feedback loop design. Chapter 5 covers the implementation with detail on the key algorithms, agent prompts, critic scoring logic, and integration points. Chapter 6 presents testing and evaluation results, including unit tests, integration tests, and evaluation of the GEO and brand scoring components. Chapter 7 concludes the report and outlines future directions for the platform.
+
+Each chapter focuses on one aspect of the project and is written to be self-contained. Claims throughout the report are grounded in project documentation, academic literature, or clearly marked as design assumptions where formal evidence is not yet available. The appendices contain API documentation and other supporting implementation material.

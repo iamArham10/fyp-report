@@ -1,0 +1,41 @@
+\chapter{API Documentation}
+\label{app:api}
+\begin{table}[H]
+\centering
+\caption{Representative REST API endpoints}
+\label{tab:api_endpoints}
+\begin{tabular}{p{0.46\textwidth}p{0.46\textwidth}}
+\toprule
+\textbf{Endpoint} & \textbf{Purpose} \\
+\midrule
+POST /api/v1/brand-profiles/ & Create a brand profile from samples or questionnaire responses. \\
+GET /api/v1/brand-profiles/ & List authenticated user's brand profiles. \\
+POST /api/v1/campaigns/ & Create a campaign brief. \\
+POST /api/v1/campaigns/{id}/generate/ & Start content generation pipeline. \\
+GET /api/v1/campaigns/{id}/contents/ & List generated content variants and scores. \\
+POST /api/v1/approvals/{id}/approve/ & Approve generated content for scheduling. \\
+POST /api/v1/scheduled-posts/ & Schedule approved content. \\
+GET /api/v1/analytics/summary/ & Return campaign and content performance metrics. \\
+\bottomrule
+\end{tabular}
+\end{table}
+\section{API Design Summary}
+\label{sec:api_design_summary}
+The API layer exposes campaign, brand, approval, scheduling, and analytics operations through authenticated REST endpoints. Each endpoint should validate ownership and return structured errors.
+
+\subsection{Detailed Discussion}
+In the context of AgentifiedMarketing, request validation is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because serializers ensure that API inputs are shaped correctly before service logic runs: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates request validation through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+
+Operationally, request validation influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+
+In the context of AgentifiedMarketing, permission enforcement is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because authenticated users can only access their own workspaces, campaigns, and tokens: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates permission enforcement through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+
+Operationally, permission enforcement influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+
+In the context of AgentifiedMarketing, service delegation is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because views should call services rather than embedding workflow logic directly: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates service delegation through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+
+Operationally, service delegation influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.
+
+In the context of AgentifiedMarketing, structured responses is treated as a system concern rather than an isolated feature. The implementation and design documents show that the platform joins campaign planning, brand profile modelling, content generation, quality criticism, scheduling, analytics, and feedback learning into one workflow. This matters because frontend components need predictable fields for scores, status, and explanations: a social media post is not only a short text artifact, but also a decision point where audience intent, platform limits, brand risk, visibility in generative engines, and operational timing meet. The report therefore evaluates structured responses through requirements, architecture, data flow, algorithms, user interface behaviour, testing strategy, and future extensibility instead of describing it as a disconnected module.
+
+Operationally, structured responses influences both the user-facing experience and the backend responsibilities. The frontend must expose this capability in a way that is understandable to campaign owners, while the backend must preserve repeatability, traceability, and clear ownership of state. In the project design, this usually means storing structured fields, returning explainable API responses, and attaching metrics that can be shown on dashboards or used by later learning components. The same concern also appears in testing: each capability needs unit checks for local calculations, integration tests for the pipeline path, and acceptance scenarios that confirm the feature is useful to a non-technical marketer.

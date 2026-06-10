@@ -1,0 +1,10 @@
+# LaTeX build outputs (excluding PDF)
+*.aux
+*.log
+*.lot
+*.toc
+*.lof
+*.out
+*.bbl
+*.blg
+texput.log
